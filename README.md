@@ -1,1 +1,1 @@
-# mo-mcts
+# mo-alphazero
