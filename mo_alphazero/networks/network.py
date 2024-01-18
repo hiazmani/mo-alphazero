@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 
-from mo_alphazero.custom_types import State
+from mo_alphazero.custom_types import TensorState, TensorPolicy, TensorVector
 from typing import Tuple
 
 
@@ -38,15 +38,15 @@ class Network(nn.Module):
             nn.Linear(value_hidden_dims[-1], num_objectives)
         )
 
-    def get_policy(self, state: State) -> torch.Tensor:
+    def get_policy(self, state: TensorState) -> TensorPolicy:
         """Get the policy from a state."""
         return self.policy_head(self.shared_layers(state))
 
-    def get_value(self, state: State) -> torch.Tensor:
+    def get_value(self, state: TensorState) -> TensorVector:
         """Get the value from a state."""
         return self.value_head(self.shared_layers(state))
 
-    def forward(self, state: State) -> Tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, state: TensorState) -> Tuple[TensorPolicy, TensorVector]:
         """Get the policy and value from a state."""
         shared_out = self.shared_layers(state)
         return self.policy_head(shared_out), self.value_head(shared_out)

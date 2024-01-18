@@ -1,26 +1,20 @@
-from dataclasses import dataclass
 import numpy as np
-from typing import TypeVar
+import torch
+from dataclasses import dataclass
+from typing import TypeAlias, Union
 
-Env = TypeVar("Env")
-State = TypeVar("State")
-Action = TypeVar("Action")
-TreeNode = TypeVar("TreeNode")  # Necessary since Python does not allow type annotations with the enclosing type.
-
-
-@dataclass
-class Transition:
-    """A transition from the environment."""
-    state: State
-    action: Action
-    next_state: State
-    reward: np.ndarray
-    done: bool
+State: TypeAlias = np.ndarray
+Action: TypeAlias = Union[np.ndarray, int]
+Vector: TypeAlias = np.ndarray
+Policy: TypeAlias = np.ndarray
+TensorState: TypeAlias = torch.Tensor
+TensorPolicy: TypeAlias = torch.Tensor
+TensorVector: TypeAlias = torch.Tensor
 
 
 @dataclass
 class Sample:
     """A sample from the replay buffer."""
     state: State
-    policy: np.ndarray
-    value: np.ndarray
+    value: Vector
+    policy: Policy

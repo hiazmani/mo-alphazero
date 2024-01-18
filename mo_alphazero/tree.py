@@ -1,6 +1,8 @@
+from __future__ import annotations
+import torch
 import numpy as np
 from typing import Dict
-from mo_alphazero.custom_types import Action, State, TreeNode
+from mo_alphazero.custom_types import Action, TensorState, Vector, Policy
 
 
 class Node:
@@ -8,11 +10,11 @@ class Node:
 
     def __init__(self,
                  parent_action: Action,
-                 state_emb: State,
-                 value: np.ndarray,
+                 state_emb: TensorState,
+                 value: Vector,
                  children_prior_logits: np.ndarray,
                  valid_actions: np.ndarray,
-                 parent: TreeNode | None,
+                 parent: Node | None,
                  num_objectives: int = 2):
         """Initialize a node."""
         # Set node attributes.
@@ -26,12 +28,12 @@ class Node:
 
         # Set node properties.
         self.num_children = len(valid_actions)
-        self.children: Dict[Action, TreeNode] = {}
+        self.children: Dict[Action, Node] = {}
         self.children_visits = np.zeros((self.num_children, 1))
         self.children_rewards = np.zeros((self.num_children, num_objectives))
         self.children_values = np.zeros((self.num_children, num_objectives))
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         node_str = f"Node(parent_action={self.parent_action}, "
         node_str += f"state_emb={self.state_emb}, "
         node_str += f"value={self.value}, "
@@ -43,13 +45,13 @@ class Node:
 
     def expand(self,
                action: Action,
-               next_state_emb: State,
-               reward: np.ndarray,
-               value: np.ndarray,
+               next_state_emb: TensorState,
+               reward: Vector,
+               value: Vector,
                children_prior_logits: np.ndarray,
-               valid_actions: np.ndarray):
+               valid_actions: np.ndarray) -> Node:
         """Add a child to the node."""
-        self.children[action] = Node(parent_action=action,
+        self.children[action] = Node(parent_action=-1,
                                      state_emb=next_state_emb,
                                      value=value,
                                      children_prior_logits=children_prior_logits,
@@ -60,7 +62,7 @@ class Node:
         self.children_rewards[action] = reward
         return self.children[action]
 
-    def compute_q_values(self, gamma: float):
+    def compute_q_values(self, gamma: float) -> np.ndarray:
         """Compute the Q-values of the node."""
         return self.children_rewards + gamma * self.children_values
 
@@ -73,12 +75,12 @@ class Tree:
 
     def __init__(self,
                  num_objectives: int,
-                 root_state_emb: State,
-                 root_value: np.ndarray,
+                 root_state_emb: TensorState,
+                 root_value: Vector,
                  root_children_prior_logits: np.ndarray,
                  root_valid_actions: np.ndarray):
         """Initialize a search tree."""
-        self.root = Node(parent_action=None,
+        self.root = Node(parent_action=-1,
                          state_emb=root_state_emb,
                          value=root_value,
                          children_prior_logits=root_children_prior_logits,
@@ -86,24 +88,28 @@ class Tree:
                          parent=None,
                          num_objectives=num_objectives)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Tree(depth={self.tree_depth()})"
 
-    def _tree_depth(self, node: TreeNode):
+    def _tree_depth(self, node: Node) -> int:
         """Return the depth of the tree by recursively traversing the tree."""
         if len(node.children) == 0:
             return 1
         else:
             return 1 + max(self._tree_depth(child) for child in node.children.values())
 
-    def tree_depth(self):
+    def tree_depth(self) -> int:
         """Return the depth of the tree by recursively traversing the tree."""
         return self._tree_depth(self.root)
 
-    def advance(self, action: Action):
+    def advance(self, action: Action) -> Node:
         """Advance the tree by one step."""
-        self.root = self.root.children[action]
+        if action in self.root.children:
+            self.root = self.root.children[action]
+        else:
+            raise ValueError(f"Action {action} not in root children {self.root.children.keys()}")
+        return self.root
 
-    def compute_policy(self):
+    def compute_policy(self) -> Policy:
         """Compute the policy of the root node."""
         return np.squeeze(self.root.children_visits / np.sum(self.root.children_visits))

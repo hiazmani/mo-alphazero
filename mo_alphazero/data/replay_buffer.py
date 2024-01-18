@@ -1,26 +1,29 @@
 import numpy as np
 
-from mo_alphazero.custom_types import Transition, Sample
+from mo_alphazero.custom_types import Sample
 
 
 class ReplayBuffer:
     """Generic replay buffer."""
 
-    def __init__(self):
+    def __init__(self, num_objectives: int = 2, gamma: float = 1.0):
         """Initialize the replay buffer."""
+        self.num_objectives = num_objectives
+        self.gamma = gamma
         self.buffer = []
         self.partial = []
 
-    def add(self, transition: Transition, policy: np.ndarray):
+    def add(self, sample: Sample, done: bool):
         """Add a new sample to the buffer."""
-        self.partial.append(Sample(transition.state, policy, transition.reward))
-        if transition.done:
+        self.partial.append(sample)
+        if done:
             self._add_partial_to_buffer()
 
     def _add_partial_to_buffer(self):
         """Add a completed trajectory to the buffer with its total reward."""
-        total_reward = sum(sample.value for sample in self.partial)
-        for sample in self.partial:
+        total_reward = np.zeros(self.num_objectives)
+        for sample in reversed(self.partial):
+            total_reward = sample.value + self.gamma * total_reward
             sample.value = total_reward
         self.buffer.extend(self.partial)
         self.partial = []

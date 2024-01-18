@@ -1,16 +1,17 @@
 import torch
 import wandb
+import gymnasium as gym
 import numpy as np
 import torch.nn.functional as F
 
 from copy import deepcopy
-from typing import Tuple
+from typing import Tuple, Dict
 from torch.utils.data import DataLoader
 
-from mo_alphazero.custom_types import Env, Transition, State, Action
+from mo_alphazero.custom_types import Sample, State, Action, Vector, TensorState, Policy, TensorPolicy
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.data.sample_dataset import create_dataset
-from mo_alphazero.utility_function import UtilityFunction
+from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.networks.network import Network
 from mo_alphazero.tree import Tree, Node
 
@@ -19,7 +20,8 @@ class MOAlphaZero:
     """A multi-objective AlphaZero agent that uses a distributional critic."""
 
     def __init__(self,
-                 env: Env,
+                 env: gym.Env,
+                 num_objectives: int,
                  gamma: float,
                  u_func: UtilityFunction,
                  num_episodes: int = 100,
@@ -35,11 +37,12 @@ class MOAlphaZero:
                  e_coef: float = 0.01,
                  device: str = "cpu",
                  seed: int = 42,
-                 log: bool = True,
+                 log: bool = False,
                  log_freq: int = 100,
                  name='MOAlphaZero',
                  ):
         self.env = env
+        self.num_objectives = num_objectives
         self.gamma = gamma
         self.u_func = u_func
         self.num_episodes = num_episodes
@@ -62,7 +65,6 @@ class MOAlphaZero:
         # Extract environment properties.
         self.obs_dim = env.observation_space.shape[0]
         self.num_actions = env.action_space.n
-        self.num_objectives = env.reward_space.shape[0]
         self.mcts_env = None
 
         # Setup model.
@@ -71,8 +73,7 @@ class MOAlphaZero:
                              self.num_actions,
                              shared_hidden_dims,
                              policy_hidden_dims,
-                             value_hidden_dims,
-                             )
+                             value_hidden_dims)
 
         # Set the random number generators.
         self.np_generator = np.random.default_rng(self.seed)
@@ -80,30 +81,43 @@ class MOAlphaZero:
         self.torch_generator.manual_seed(self.seed)
 
         # Set the buffer and tree.
-        self.buffer = ReplayBuffer()
+        self.buffer = ReplayBuffer(num_objectives=num_objectives, gamma=gamma)
         self.tree = None
 
         self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr)  # Setup model optimiser.
         self.global_step = 0  # Global step counter.
 
-    def config(self):
-        """Get the configuration of the agent."""
+    def config(self) -> Dict:
+        """Get the config of the algorithm."""
         return {
-            "num_episodes": self.num_episodes,
-            "num_rollouts": self.num_rollouts,
-            "ucb_coef": self.ucb_coef,
-            "reset_tree": self.reset_tree,
-            "batch_size": self.batch_size,
-            "epochs": self.epochs,
-            "lr": self.lr,
-            "e_coef": self.e_coef,
-            "seed": self.seed,
-            "log": self.log,
-            "log_freq": self.log_freq,
-            "name": self.name,
+            'num_objectives': self.num_objectives,
+            'gamma': self.gamma,
+            'num_episodes': self.num_episodes,
+            'num_rollouts': self.num_rollouts,
+            'ucb_coef': self.ucb_coef,
+            'reset_tree': self.reset_tree,
+            'shared_hidden_dims': self.shared_hidden_dims,
+            'policy_hidden_dims': self.policy_hidden_dims,
+            'value_hidden_dims': self.value_hidden_dims,
+            'batch_size': self.batch_size,
+            'epochs': self.epochs,
+            'lr': self.lr,
+            'e_coef': self.e_coef,
+            'device': self.device,
+            'seed': self.seed,
+            'log': self.log,
+            'log_freq': self.log_freq,
+            'name': self.name,
         }
 
-    def create_dataloader(self):
+    def setup_wandb(self):
+        """Setup wandb."""
+        if self.log:
+            wandb.init(project="mo-alphazero",
+                       name=self.name,
+                       config=self.config())
+
+    def create_dataloader(self) -> DataLoader:
         """Create a dataloader from the replay buffer."""
         dataset = create_dataset(self.buffer)
         dataloader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, generator=self.torch_generator)
@@ -122,12 +136,13 @@ class MOAlphaZero:
                 "entropy_loss": 0,
                 "loss": 0,
             }
-            for minibatch in dataloader:
+            for states, policies, values in dataloader:
                 self.optimizer.zero_grad()
-                policy, value = self.model(minibatch.state)
-                policy_loss = self.model.policy_loss(policy, minibatch.policy)
-                value_loss = F.kl_div(value, minibatch.value)  # TODO: Check log space and order.
-                entropy_loss = self.model.entropy_loss(policy)
+                pred_log_policies, pred_values = self.model(states)
+                pred_policies = torch.exp(pred_log_policies)
+                policy_loss = F.kl_div(pred_log_policies, policies)
+                value_loss = F.mse_loss(pred_values, values)
+                entropy_loss = torch.sum(pred_policies * pred_log_policies)
                 loss = policy_loss + value_loss + self.e_coef * entropy_loss
                 loss.backward()
                 self.optimizer.step()
@@ -146,18 +161,19 @@ class MOAlphaZero:
             log_str += f"Loss: {log_dict['loss']}"
             print(log_str)
 
-        self.eval()
+        return self.eval()
 
     def _ucb_action_selection(self, current_node: Node) -> Action:
         """Compute the action according to the upper confidence bound for a node."""
         q_values = current_node.compute_q_values(self.gamma)
-        prior_logits = current_node.children_prior_logits
+        prior_probs = np.exp(current_node.children_prior_logits)
         visits = current_node.children_visits
-        values = q_values + self.ucb_coef * prior_logits * np.sqrt(np.sum(visits)) / (1 + visits)
+        values = q_values + self.ucb_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
         utilities = [self.u_func(vec) for vec in values]
+        # utilities = self.u_func.from_returns(values)
         return np.argmax(utilities)
 
-    def _select(self, current_node: Node) -> Tuple[Node, Action, State, np.ndarray, bool]:
+    def _select(self, current_node: Node) -> Tuple[Node, Action, State, Vector, bool]:
         """Perform the selection step of AlphaZero. This uses an action-selection mechanism, usually UCB."""
         done = False
         while not done:
@@ -171,7 +187,7 @@ class MOAlphaZero:
                 break
         return current_node, action, next_state, reward, done
 
-    def _expand(self, current_node: Node, action: Action, next_state: State, reward: np.ndarray) -> Action:
+    def _expand(self, current_node: Node, action: Action, next_state: State, reward: Vector) -> Node:
         """Perform the expansion step of AlphaZero."""
         tensor_state = torch.tensor(next_state, dtype=torch.float32)
         prior_logits, value = self.model(tensor_state)
@@ -194,16 +210,16 @@ class MOAlphaZero:
 
     def _instantiate_tree_from_root(self, root_state: State):
         """Initializes tree state at search root."""
-        prior_logits, value = self.model(torch.tensor(root_state, dtype=torch.float32))
-        root_valid_actions = np.ones(self.num_actions, dtype=bool)
         tensor_state = torch.tensor(root_state, dtype=torch.float32)
+        prior_logits, value = self.model(tensor_state)
+        root_valid_actions = np.ones(self.num_actions, dtype=bool)
         self.tree = Tree(num_objectives=self.num_objectives,
                          root_state_emb=tensor_state,
                          root_value=value.to("cpu").detach().numpy(),
                          root_children_prior_logits=prior_logits.to("cpu").detach().numpy(),
                          root_valid_actions=root_valid_actions)
 
-    def mcts(self):
+    def mcts(self) -> Policy:
         """Perform Monte Carlo Tree Search to get the policy."""
         for rollout in range(self.num_rollouts):
             self.mcts_env = deepcopy(self.env)
@@ -212,21 +228,17 @@ class MOAlphaZero:
             if not done:
                 current_node = self._expand(current_node, action, next_state, reward)
             self._backup(current_node)
-        print(f'Final tree depth: {self.tree.tree_depth()}')
-        print(f'{self.tree.root.children_visits}')
         return self.tree.compute_policy()
 
     def collect_episodes(self):
         """Collect episodes using MCTS."""
         self.model.eval()  # Set the model to evaluation mode.
-        for _ in range(self.num_episodes):
+        for i in range(1, self.num_episodes + 1):
+            print(f"Collecting episode {i}...")
             state, _ = self.env.reset()
             self._instantiate_tree_from_root(state)
-            terminated = False
-            truncated = False
-            while not (terminated or truncated):
+            while 1:
                 mcts_policy = self.mcts()
-                print('policy', mcts_policy)
                 action = self.np_generator.choice(self.num_actions, p=mcts_policy)
                 next_state, reward, terminated, truncated, info = self.env.step(action)
 
@@ -236,7 +248,10 @@ class MOAlphaZero:
                     reward += self.gamma * value_pred.to("cpu").detach().numpy()
                     terminated = True
 
-                self.buffer.add(Transition(state, action, next_state, reward, terminated), mcts_policy)
+                self.buffer.add(Sample(state, reward, mcts_policy), terminated)
+
+                if terminated:
+                    break
                 state = next_state
 
                 if self.reset_tree:  # Update the tree.
@@ -244,25 +259,41 @@ class MOAlphaZero:
                 else:
                     self.tree.advance(action)
 
-    def eval(self):
+            discounted_reward = info['episode']['r']
+            print(f"Episode {i} discounted reward: {discounted_reward}")
+
+    def eval(self, search: bool = False) -> np.ndarray:
         """Evaluate the agent."""
         self.model.eval()  # Set the model to evaluation mode.
-        rewards = np.zeros((self.num_rollouts, self.num_objectives))
-        for rollout in range(self.num_rollouts):
+        rewards = []
+        for _ in range(self.num_episodes):
             state, _ = self.env.reset()
-            terminated = False
-            truncated = False
-            while not (terminated or truncated):
-                action = self.model.select_action(state)
-                state, reward, terminated, truncated, _ = self.env.step(action)
-                rewards[rollout] += reward
+            self._instantiate_tree_from_root(state)
+            while 1:
+                if search:
+                    policy = self.mcts()
+                else:
+                    policy_logprobs = self.model.get_policy(torch.tensor(state, dtype=torch.float32))
+                    policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
 
-        eval_reward = np.mean(rewards, axis=0)
-        eval_utility = self.u_func.from_returns(torch.tensor(rewards))
+                action = self.np_generator.choice(self.num_actions, p=policy)
+                next_state, reward, terminated, truncated, info = self.env.step(action)
+                if truncated or terminated:
+                    break
+
+                state = next_state
+
+                if search and not self.reset_tree:  # Update the tree.
+                    self.tree.advance(action)
+                else:
+                    self._instantiate_tree_from_root(state)
+
+            rewards.append(info['episode']['r'])
+
+        expected_utility = self.u_func.from_returns(np.array(rewards))
         if self.log:
-            wandb.log({"eval_reward": eval_reward,
-                       "eval_utility": eval_utility})
-        return eval_reward, eval_utility
+            wandb.log({"expected_utility": expected_utility})
+        return expected_utility
 
     def save_model(self, path: str):
         """Save the model to a file."""
