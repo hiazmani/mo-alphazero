@@ -18,10 +18,10 @@ class UtilityFunction:
                  ):
         self.u_func_np = u_func_np
         self.u_func_torch = u_func_torch
-        self.u_func_b_np = u_func_b_np
-        self.u_func_b_torch = u_func_b_torch
-        self.u_func_bb_np = u_func_bb_np
-        self.u_func_bb_torch = u_func_bb_torch
+        self.u_func_b_np = u_func_b_np if u_func_b_np is not None else u_func_np
+        self.u_func_b_torch = u_func_b_torch if u_func_b_torch is not None else u_func_torch
+        self.u_func_bb_np = u_func_bb_np if u_func_bb_np is not None else u_func_np
+        self.u_func_bb_torch = u_func_bb_torch if u_func_bb_torch is not None else u_func_torch
 
         self.u_name = u_name
 

@@ -24,17 +24,20 @@ class MOAlphaZero:
                  num_objectives: int,
                  gamma: float,
                  u_func: UtilityFunction,
-                 num_episodes: int = 100,
-                 num_rollouts: int = 100,
+                 num_episodes: int = 50,
+                 num_rollouts: int = 2000,
+                 add_dirichlet_noise: bool = True,
+                 dirichlet_weight: float = 0.25,
                  ucb_coef: float = 1.0,
                  reset_tree: bool = True,
                  shared_hidden_dims: Tuple[int, ...] = (64, 64),
                  policy_hidden_dims: Tuple[int, ...] = (64,),
                  value_hidden_dims: Tuple[int, ...] = (64,),
                  batch_size: int = 32,
-                 epochs: int = 1,
-                 lr: float = 0.0003,
-                 e_coef: float = 0.01,
+                 epochs: int = 16,
+                 lr: float = 0.0007,
+                 v_coef: float = 0.5,
+                 e_coef: float = 0.001,
                  device: str = "cpu",
                  seed: int = 42,
                  log: bool = False,
@@ -47,6 +50,8 @@ class MOAlphaZero:
         self.u_func = u_func
         self.num_episodes = num_episodes
         self.num_rollouts = num_rollouts
+        self.add_dirichlet_noise = add_dirichlet_noise
+        self.dirichlet_weight = dirichlet_weight
         self.ucb_coef = ucb_coef
         self.reset_tree = reset_tree
         self.shared_hidden_dims = shared_hidden_dims
@@ -55,6 +60,7 @@ class MOAlphaZero:
         self.batch_size = batch_size
         self.epochs = epochs
         self.lr = lr
+        self.v_coef = v_coef
         self.e_coef = e_coef
         self.device = device
         self.seed = seed
@@ -64,6 +70,7 @@ class MOAlphaZero:
 
         # Extract environment properties.
         self.obs_dim = env.observation_space.shape[0]
+        assert isinstance(env.action_space, gym.spaces.Discrete)
         self.num_actions = env.action_space.n
         self.mcts_env = None
 
@@ -94,6 +101,8 @@ class MOAlphaZero:
             'gamma': self.gamma,
             'num_episodes': self.num_episodes,
             'num_rollouts': self.num_rollouts,
+            'add_dirichlet_noise': self.add_dirichlet_noise,
+            'dirichlet_weight': self.dirichlet_weight,
             'ucb_coef': self.ucb_coef,
             'reset_tree': self.reset_tree,
             'shared_hidden_dims': self.shared_hidden_dims,
@@ -102,6 +111,7 @@ class MOAlphaZero:
             'batch_size': self.batch_size,
             'epochs': self.epochs,
             'lr': self.lr,
+            'v_coef': self.v_coef,
             'e_coef': self.e_coef,
             'device': self.device,
             'seed': self.seed,
@@ -137,13 +147,13 @@ class MOAlphaZero:
                 "loss": 0,
             }
             for states, policies, values in dataloader:
-                self.optimizer.zero_grad()
                 pred_log_policies, pred_values = self.model(states)
                 pred_policies = torch.exp(pred_log_policies)
-                policy_loss = F.kl_div(pred_log_policies, policies)
+                policy_loss = -torch.mean(torch.sum(pred_policies * policies, dim=1))
                 value_loss = F.mse_loss(pred_values, values)
-                entropy_loss = torch.sum(pred_policies * pred_log_policies)
-                loss = policy_loss + value_loss + self.e_coef * entropy_loss
+                entropy_loss = torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
+                loss = policy_loss + self.v_coef * value_loss + self.e_coef * entropy_loss
+                self.optimizer.zero_grad()
                 loss.backward()
                 self.optimizer.step()
 
@@ -163,60 +173,83 @@ class MOAlphaZero:
 
         return self.eval()
 
-    def _ucb_action_selection(self, current_node: Node) -> Action:
-        """Compute the action according to the upper confidence bound for a node."""
+    def _bootstrap(self, reward: Vector, next_state: State) -> Vector:
+        """Bootstrap the value prediction when the episode is truncated."""
+        tensor_state = torch.tensor(next_state, dtype=torch.float32)
+        value_pred = self.model.get_value(tensor_state)
+        return reward + self.gamma * value_pred.to("cpu").detach().numpy()
+
+    def _puct_action_selection(self, current_node: Node) -> Action:
+        """Compute the action according to the PUCT action selection mechanism."""
         q_values = current_node.compute_q_values(self.gamma)
         prior_probs = np.exp(current_node.children_prior_logits)
         visits = current_node.children_visits
-        values = q_values + self.ucb_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
-        utilities = [self.u_func(vec) for vec in values]
-        # utilities = self.u_func.from_returns(values)
-        return np.argmax(utilities)
+        q_utilities = self.u_func(q_values)
+        values = q_utilities + self.ucb_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
+        return np.argmax(values)
 
-    def _select(self, current_node: Node) -> Tuple[Node, Action, State, Vector, bool]:
+    def _select(self, current_node: Node) -> Tuple[Node, Action, State, Vector, bool, bool]:
         """Perform the selection step of AlphaZero. This uses an action-selection mechanism, usually UCB."""
-        done = False
-        while not done:
-            action = self._ucb_action_selection(current_node)
+        to_expand = True
+        while 1:
+            action = self._puct_action_selection(current_node)
             next_state, reward, terminated, truncated, info = self.mcts_env.step(action)
-            done = terminated or truncated
-            current_node.children_visits[action] += 1
             if action in current_node.children:
                 current_node = current_node.children[action]
             else:
                 break
-        return current_node, action, next_state, reward, done
+            if terminated or truncated:  # Only reached if the node is already expanded and the episode is finished.
+                to_expand = False
+                break
+        return current_node, action, next_state, reward, terminated or truncated, to_expand
 
-    def _expand(self, current_node: Node, action: Action, next_state: State, reward: Vector) -> Node:
+    def _expand(self, current_node: Node, action: Action, next_state: State, reward: Vector, done: bool) -> Node:
         """Perform the expansion step of AlphaZero."""
         tensor_state = torch.tensor(next_state, dtype=torch.float32)
-        prior_logits, value = self.model(tensor_state)
+        if done:
+            prior_logits = np.zeros(self.num_actions)
+            value = np.zeros(self.num_objectives)
+        else:
+            prior_logits, value = self.model(tensor_state)
+            prior_logits = prior_logits.to("cpu").detach().numpy()
+            value = value.to("cpu").detach().numpy()
         valid_actions = np.ones(self.num_actions, dtype=bool)  # Assume all actions are valid.
         current_node = current_node.expand(action=action,
                                            next_state_emb=tensor_state,
                                            reward=reward,
-                                           value=value.to("cpu").detach().numpy(),
-                                           children_prior_logits=prior_logits.to("cpu").detach().numpy(),
+                                           value=value,
+                                           children_prior_logits=prior_logits,
                                            valid_actions=valid_actions)
         return current_node
 
     def _backup(self, current_node: Node):
         """Perform the backup step of AlphaZero."""
+        total_ret = np.zeros(self.num_objectives)
         while current_node.parent is not None:
-            current_node = current_node.parent
-            current_node.children_values = current_node.compute_q_values(self.gamma)
-            a_star = np.argmax([self.u_func(vec) for vec in current_node.children_values])
-            current_node.value = current_node.children_values[a_star]
+            parent_node = current_node.parent  # Parent node.
+            parent_action = current_node.parent_action  # Parent action.
+            parent_node.children_visits[parent_action] += 1  # Update visits.
+            child_reward = parent_node.children_rewards[parent_action]  # Reward for taking the parent action.
+            parent_visits = np.sum(parent_node.children_visits)  # Number of total visits to the parent node.
+            parent_node.children_values[parent_action] = current_node.value  # Update the value of the child node.
+            total_ret = child_reward + self.gamma * total_ret  # Compute total return of the current trajectory.
+            parent_node.value = parent_node.value + (total_ret - parent_node.value) / parent_visits  # Parent update.
+            current_node = parent_node  # Update node.
 
     def _instantiate_tree_from_root(self, root_state: State):
         """Initializes tree state at search root."""
         tensor_state = torch.tensor(root_state, dtype=torch.float32)
         prior_logits, value = self.model(tensor_state)
+        prior_logits = prior_logits.to("cpu").detach().numpy()
+        value = value.to("cpu").detach().numpy()
         root_valid_actions = np.ones(self.num_actions, dtype=bool)
+        if self.add_dirichlet_noise:
+            dirichlet_noise = self.np_generator.dirichlet(self.dirichlet_weight * np.ones(self.num_actions))
+            prior_logits = (1 - self.dirichlet_weight) * prior_logits + self.dirichlet_weight * dirichlet_noise
         self.tree = Tree(num_objectives=self.num_objectives,
                          root_state_emb=tensor_state,
-                         root_value=value.to("cpu").detach().numpy(),
-                         root_children_prior_logits=prior_logits.to("cpu").detach().numpy(),
+                         root_value=value,
+                         root_children_prior_logits=prior_logits,
                          root_valid_actions=root_valid_actions)
 
     def mcts(self) -> Policy:
@@ -224,15 +257,16 @@ class MOAlphaZero:
         for rollout in range(self.num_rollouts):
             self.mcts_env = deepcopy(self.env)
             current_node = self.tree.root
-            current_node, action, next_state, reward, done = self._select(current_node)
-            if not done:
-                current_node = self._expand(current_node, action, next_state, reward)
+            current_node, action, next_state, reward, done, to_expand = self._select(current_node)
+            if to_expand:
+                current_node = self._expand(current_node, action, next_state, reward, done)
             self._backup(current_node)
         return self.tree.compute_policy()
 
     def collect_episodes(self):
         """Collect episodes using MCTS."""
         self.model.eval()  # Set the model to evaluation mode.
+        self.buffer.clear()  # Clear the replay buffer.
         for i in range(1, self.num_episodes + 1):
             print(f"Collecting episode {i}...")
             state, _ = self.env.reset()
@@ -243,9 +277,7 @@ class MOAlphaZero:
                 next_state, reward, terminated, truncated, info = self.env.step(action)
 
                 if truncated:
-                    tensor_state = torch.tensor(next_state, dtype=torch.float32)
-                    value_pred = self.model.get_value(tensor_state)  # Bootstrap when truncated.
-                    reward += self.gamma * value_pred.to("cpu").detach().numpy()
+                    reward = self._bootstrap(reward, next_state)
                     terminated = True
 
                 self.buffer.add(Sample(state, reward, mcts_policy), terminated)

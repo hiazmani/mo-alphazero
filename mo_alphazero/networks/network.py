@@ -1,4 +1,5 @@
 import torch
+import numpy as np
 import torch.nn as nn
 
 from mo_alphazero.custom_types import TensorState, TensorPolicy, TensorVector
@@ -11,6 +12,12 @@ def mlp_block(hidden_dims: Tuple[int, ...]) -> nn.Sequential:
     for hidden_in, hidden_out in zip(hidden_dims[:-1], hidden_dims[1:]):
         layers.extend([nn.Linear(hidden_in, hidden_out), nn.ReLU()])
     return nn.Sequential(*layers)
+
+
+def init_weights(m, std=np.sqrt(2.), bias_const=0.01):
+    if isinstance(m, nn.Linear):
+        torch.nn.init.xavier_uniform_(m.weight, gain=std)
+        torch.nn.init.constant_(m.bias, bias_const)
 
 
 class Network(nn.Module):
@@ -37,6 +44,8 @@ class Network(nn.Module):
             mlp_block(value_hidden_dims),
             nn.Linear(value_hidden_dims[-1], num_objectives)
         )
+
+        self.apply(init_weights)
 
     def get_policy(self, state: TensorState) -> TensorPolicy:
         """Get the policy from a state."""

@@ -21,7 +21,7 @@ class Node:
         self.parent_action = parent_action
         self.state_emb = state_emb
         self.value = value
-        self.children_prior_logits = np.expand_dims(children_prior_logits, -1)
+        self.children_prior_logits = children_prior_logits
         self.valid_actions = valid_actions
         self.parent = parent
         self.num_objectives = num_objectives
@@ -29,7 +29,7 @@ class Node:
         # Set node properties.
         self.num_children = len(valid_actions)
         self.children: Dict[Action, Node] = {}
-        self.children_visits = np.zeros((self.num_children, 1))
+        self.children_visits = np.zeros(self.num_children)
         self.children_rewards = np.zeros((self.num_children, num_objectives))
         self.children_values = np.zeros((self.num_children, num_objectives))
 
@@ -51,14 +51,13 @@ class Node:
                children_prior_logits: np.ndarray,
                valid_actions: np.ndarray) -> Node:
         """Add a child to the node."""
-        self.children[action] = Node(parent_action=-1,
+        self.children[action] = Node(parent_action=action,
                                      state_emb=next_state_emb,
                                      value=value,
                                      children_prior_logits=children_prior_logits,
                                      valid_actions=valid_actions,
                                      parent=self,
                                      num_objectives=self.num_objectives)
-        self.children_visits[action] += 1
         self.children_rewards[action] = reward
         return self.children[action]
 

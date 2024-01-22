@@ -1,28 +1,19 @@
 import torch
 import numpy as np
-from typing import Callable, Tuple, Union
+from typing import Callable, List, Tuple
 
 
-def sum_func_torch(batch: torch.Tensor) -> torch.Tensor:
-    """Return the sum of each vector in the batch."""
-    return batch.sum(dim=-1)
+def make_dot_product(coefficients: List[float]) -> Tuple[Callable, Callable]:
+    """Make a dot product utility function."""
+    np_coefficients = np.array(coefficients, dtype=np.float32)
+    torch_coefficients = torch.tensor(coefficients, dtype=torch.float32)
 
+    def np_dot_product(x: np.ndarray) -> np.ndarray:
+        """Dot product utility function."""
+        return np.dot(x, np_coefficients)
 
-def sum_func_np(batch: np.ndarray) -> np.ndarray:
-    """Return the sum of each vector in the batch."""
-    return batch.sum(axis=-1)
+    def torch_dot_product(x: torch.Tensor) -> torch.Tensor:
+        """Dot product utility function."""
+        return torch.dot(x, torch_coefficients)
 
-
-def make_obj(obj: int) -> Tuple[Callable, Callable, Callable]:
-    """Return a function that returns the obj-th element of a vector."""
-
-    def f(batch: Union[torch.Tensor, np.ndarray]) -> Union[torch.Tensor, np.ndarray]:
-        return batch[obj]
-
-    def f_b(batch: Union[torch.Tensor, np.ndarray]) -> Union[torch.Tensor, np.ndarray]:
-        return batch[:, obj]
-
-    def f_bb(batch: Union[torch.Tensor, np.ndarray]) -> Union[torch.Tensor, np.ndarray]:
-        return batch[:, :, obj]
-
-    return f, f_b, f_bb
+    return np_dot_product, torch_dot_product
