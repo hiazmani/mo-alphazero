@@ -5,7 +5,7 @@ import numpy as np
 import torch.nn.functional as F
 
 from copy import deepcopy
-from typing import Tuple, Dict, SupportsFloat
+from typing import Tuple, Dict
 from torch.utils.data import DataLoader
 
 from mo_alphazero.custom_types import Sample, State, Action, Vector, Policy
@@ -29,6 +29,7 @@ class MOAlphaZero:
                  add_dirichlet_noise: bool = True,
                  dirichlet_weight: float = 0.25,
                  puct_coef: float = 3.0,
+                 temp: float = 1.0,
                  reset_tree: bool = True,
                  shared_hidden_dims: Tuple[int, ...] = (64, 64),
                  policy_hidden_dims: Tuple[int, ...] = (64,),
@@ -53,6 +54,7 @@ class MOAlphaZero:
         self.add_dirichlet_noise = add_dirichlet_noise
         self.dirichlet_weight = dirichlet_weight
         self.puct_coef = puct_coef
+        self.temp = temp
         self.reset_tree = reset_tree
         self.shared_hidden_dims = shared_hidden_dims
         self.policy_hidden_dims = policy_hidden_dims
@@ -104,6 +106,7 @@ class MOAlphaZero:
             'add_dirichlet_noise': self.add_dirichlet_noise,
             'dirichlet_weight': self.dirichlet_weight,
             'puct_coef': self.puct_coef,
+            'temp': self.temp,
             'reset_tree': self.reset_tree,
             'shared_hidden_dims': self.shared_hidden_dims,
             'policy_hidden_dims': self.policy_hidden_dims,
@@ -258,6 +261,7 @@ class MOAlphaZero:
             dirichlet_noise = self.np_generator.dirichlet(self.dirichlet_weight * np.ones(self.num_actions))
             prior_logits = (1 - self.dirichlet_weight) * prior_logits + self.dirichlet_weight * dirichlet_noise
         self.tree = Tree(num_objectives=self.num_objectives,
+                         temp=self.temp,
                          root_state_emb=tensor_state,
                          root_value=value,
                          root_children_prior_logits=prior_logits,
@@ -308,29 +312,31 @@ class MOAlphaZero:
         """Evaluate the agent."""
         self.model.eval()  # Set the model to evaluation mode.
         rewards = []
-        for _ in range(self.num_episodes):
-            state, _ = self.env.reset()
-            self._instantiate_tree_from_root(state)
-            while 1:
-                if search:
-                    policy = self.mcts()
-                else:
-                    policy_logprobs = self.model.get_policy(torch.tensor(state, dtype=torch.float32))
-                    policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
 
-                action = self.np_generator.choice(self.num_actions, p=policy)
-                next_state, reward, terminated, truncated, info = self.env.step(action)
-                if truncated or terminated:
-                    break
+        with torch.no_grad():
+            for _ in range(self.num_episodes):
+                state, _ = self.env.reset()
+                self._instantiate_tree_from_root(state)
+                while 1:
+                    if search:
+                        policy = self.mcts()
+                    else:
+                        policy_logprobs = self.model.get_policy(torch.tensor(state, dtype=torch.float32))
+                        policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
 
-                state = next_state
+                    action = self.np_generator.choice(self.num_actions, p=policy)
+                    next_state, reward, terminated, truncated, info = self.env.step(action)
+                    if truncated or terminated:
+                        break
 
-                if search and not self.reset_tree:  # Update the tree.
-                    self.tree.advance(action)
-                else:
-                    self._instantiate_tree_from_root(state)
+                    state = next_state
 
-            rewards.append(info['episode']['r'])
+                    if search and not self.reset_tree:  # Update the tree.
+                        self.tree.advance(action)
+                    else:
+                        self._instantiate_tree_from_root(state)
+
+                rewards.append(info['episode']['r'])
 
         expected_utility = self.u_func.from_returns(np.array(rewards))
         if self.log:

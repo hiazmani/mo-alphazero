@@ -74,11 +74,13 @@ class Tree:
 
     def __init__(self,
                  num_objectives: int,
+                 temp: float,
                  root_state_emb: torch.Tensor,
                  root_value: Vector,
                  root_children_prior_logits: np.ndarray,
                  root_valid_actions: np.ndarray):
         """Initialize a search tree."""
+        self.temp = temp
         self.root = Node(parent_action=-1,
                          state_emb=root_state_emb,
                          value=root_value,
@@ -111,7 +113,8 @@ class Tree:
 
     def compute_policy(self) -> Policy:
         """Compute the policy of the root node."""
-        return np.squeeze(self.root.children_visits / np.sum(self.root.children_visits))
+        scaled_children_visits = self.root.children_visits ** (1 / self.temp)
+        return scaled_children_visits / np.sum(scaled_children_visits)
 
     def return_results(self) -> tuple[Policy, Vector]:
         """Compute the policy and value of the root node."""
