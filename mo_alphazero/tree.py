@@ -2,7 +2,7 @@ from __future__ import annotations
 import torch
 import numpy as np
 from typing import Dict
-from mo_alphazero.custom_types import Action, TensorState, Vector, Policy
+from mo_alphazero.custom_types import Action, Vector, Policy
 
 
 class Node:
@@ -10,7 +10,7 @@ class Node:
 
     def __init__(self,
                  parent_action: Action,
-                 state_emb: TensorState,
+                 state_emb: torch.Tensor,
                  value: Vector,
                  children_prior_logits: np.ndarray,
                  valid_actions: np.ndarray,
@@ -32,12 +32,12 @@ class Node:
         self.children_visits = np.zeros(self.num_children)
         self.children_rewards = np.zeros((self.num_children, num_objectives))
         self.children_values = np.zeros((self.num_children, num_objectives))
+        self.children_values = np.tile(value, (self.num_children, 1))
 
     def __repr__(self) -> str:
         node_str = f"Node(parent_action={self.parent_action}, "
-        node_str += f"state_emb={self.state_emb}, "
         node_str += f"value={self.value}, "
-        node_str += f"children_prior_logits={self.children_prior_logits}, "
+        node_str += f"children_values={self.children_values.tolist()}, "
         node_str += f"valid_actions={self.valid_actions}, "
         node_str += f"parent={self.parent}, "
         node_str += f"num_objectives={self.num_objectives})"
@@ -45,7 +45,7 @@ class Node:
 
     def expand(self,
                action: Action,
-               next_state_emb: TensorState,
+               next_state_emb: torch.Tensor,
                reward: Vector,
                value: Vector,
                children_prior_logits: np.ndarray,
@@ -74,7 +74,7 @@ class Tree:
 
     def __init__(self,
                  num_objectives: int,
-                 root_state_emb: TensorState,
+                 root_state_emb: torch.Tensor,
                  root_value: Vector,
                  root_children_prior_logits: np.ndarray,
                  root_valid_actions: np.ndarray):
@@ -112,3 +112,7 @@ class Tree:
     def compute_policy(self) -> Policy:
         """Compute the policy of the root node."""
         return np.squeeze(self.root.children_visits / np.sum(self.root.children_visits))
+
+    def return_results(self) -> tuple[Policy, Vector]:
+        """Compute the policy and value of the root node."""
+        return self.compute_policy(), self.root.value

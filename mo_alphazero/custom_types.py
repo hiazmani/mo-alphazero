@@ -7,9 +7,6 @@ State: TypeAlias = np.ndarray
 Action: TypeAlias = Union[np.ndarray, int]
 Vector: TypeAlias = np.ndarray
 Policy: TypeAlias = np.ndarray
-TensorState: TypeAlias = torch.Tensor
-TensorPolicy: TypeAlias = torch.Tensor
-TensorVector: TypeAlias = torch.Tensor
 
 
 @dataclass

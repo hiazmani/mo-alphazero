@@ -5,10 +5,10 @@ import numpy as np
 import torch.nn.functional as F
 
 from copy import deepcopy
-from typing import Tuple, Dict
+from typing import Tuple, Dict, SupportsFloat
 from torch.utils.data import DataLoader
 
-from mo_alphazero.custom_types import Sample, State, Action, Vector, TensorState, Policy, TensorPolicy
+from mo_alphazero.custom_types import Sample, State, Action, Vector, Policy
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.data.sample_dataset import create_dataset
 from mo_alphazero.utility.utility_function import UtilityFunction
@@ -28,14 +28,14 @@ class MOAlphaZero:
                  num_rollouts: int = 2000,
                  add_dirichlet_noise: bool = True,
                  dirichlet_weight: float = 0.25,
-                 ucb_coef: float = 1.0,
+                 puct_coef: float = 3.0,
                  reset_tree: bool = True,
                  shared_hidden_dims: Tuple[int, ...] = (64, 64),
                  policy_hidden_dims: Tuple[int, ...] = (64,),
                  value_hidden_dims: Tuple[int, ...] = (64,),
                  batch_size: int = 32,
                  epochs: int = 16,
-                 lr: float = 0.0007,
+                 lr: float = 0.0003,
                  v_coef: float = 0.5,
                  e_coef: float = 0.001,
                  device: str = "cpu",
@@ -52,7 +52,7 @@ class MOAlphaZero:
         self.num_rollouts = num_rollouts
         self.add_dirichlet_noise = add_dirichlet_noise
         self.dirichlet_weight = dirichlet_weight
-        self.ucb_coef = ucb_coef
+        self.puct_coef = puct_coef
         self.reset_tree = reset_tree
         self.shared_hidden_dims = shared_hidden_dims
         self.policy_hidden_dims = policy_hidden_dims
@@ -103,7 +103,7 @@ class MOAlphaZero:
             'num_rollouts': self.num_rollouts,
             'add_dirichlet_noise': self.add_dirichlet_noise,
             'dirichlet_weight': self.dirichlet_weight,
-            'ucb_coef': self.ucb_coef,
+            'puct_coef': self.puct_coef,
             'reset_tree': self.reset_tree,
             'shared_hidden_dims': self.shared_hidden_dims,
             'policy_hidden_dims': self.policy_hidden_dims,
@@ -183,12 +183,13 @@ class MOAlphaZero:
         """Compute the action according to the PUCT action selection mechanism."""
         q_values = current_node.compute_q_values(self.gamma)
         prior_probs = np.exp(current_node.children_prior_logits)
+        prior_probs = prior_probs / np.sum(prior_probs)
         visits = current_node.children_visits
-        q_utilities = self.u_func(q_values)
-        values = q_utilities + self.ucb_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
+        q_utilities = self.u_func(q_values)  # TODO: Check whether scaling of utility function makes a difference?
+        values = q_utilities + self.puct_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
         return np.argmax(values)
 
-    def _select(self, current_node: Node) -> Tuple[Node, Action, State, Vector, bool, bool]:
+    def _select(self, current_node: Node) -> Tuple[Node, Action, State, Vector, bool, bool, bool]:
         """Perform the selection step of AlphaZero. This uses an action-selection mechanism, usually UCB."""
         to_expand = True
         while 1:
@@ -201,18 +202,28 @@ class MOAlphaZero:
             if terminated or truncated:  # Only reached if the node is already expanded and the episode is finished.
                 to_expand = False
                 break
-        return current_node, action, next_state, reward, terminated or truncated, to_expand
+        return current_node, action, next_state, reward, terminated, truncated, to_expand
 
-    def _expand(self, current_node: Node, action: Action, next_state: State, reward: Vector, done: bool) -> Node:
+    def _expand(self,
+                current_node: Node,
+                action: Action,
+                next_state: State,
+                reward: Vector,
+                terminated: bool,
+                truncated: bool) -> Node:
         """Perform the expansion step of AlphaZero."""
         tensor_state = torch.tensor(next_state, dtype=torch.float32)
-        if done:
+        if terminated:
             prior_logits = np.zeros(self.num_actions)
             value = np.zeros(self.num_objectives)
+        elif truncated:
+            prior_logits = self.model.get_policy(tensor_state).to("cpu").detach().numpy()
+            value = self._bootstrap(reward, next_state)
         else:
             prior_logits, value = self.model(tensor_state)
             prior_logits = prior_logits.to("cpu").detach().numpy()
             value = value.to("cpu").detach().numpy()
+
         valid_actions = np.ones(self.num_actions, dtype=bool)  # Assume all actions are valid.
         current_node = current_node.expand(action=action,
                                            next_state_emb=tensor_state,
@@ -252,47 +263,46 @@ class MOAlphaZero:
                          root_children_prior_logits=prior_logits,
                          root_valid_actions=root_valid_actions)
 
-    def mcts(self) -> Policy:
+    def mcts(self) -> Tuple[Policy, Vector]:
         """Perform Monte Carlo Tree Search to get the policy."""
         for rollout in range(self.num_rollouts):
             self.mcts_env = deepcopy(self.env)
             current_node = self.tree.root
-            current_node, action, next_state, reward, done, to_expand = self._select(current_node)
+            current_node, action, next_state, reward, terminated, truncated, to_expand = self._select(current_node)
             if to_expand:
-                current_node = self._expand(current_node, action, next_state, reward, done)
+                current_node = self._expand(current_node, action, next_state, reward, terminated, truncated)
             self._backup(current_node)
-        return self.tree.compute_policy()
+        return self.tree.return_results()
 
     def collect_episodes(self):
         """Collect episodes using MCTS."""
         self.model.eval()  # Set the model to evaluation mode.
         self.buffer.clear()  # Clear the replay buffer.
-        for i in range(1, self.num_episodes + 1):
-            print(f"Collecting episode {i}...")
-            state, _ = self.env.reset()
-            self._instantiate_tree_from_root(state)
-            while 1:
-                mcts_policy = self.mcts()
-                action = self.np_generator.choice(self.num_actions, p=mcts_policy)
-                next_state, reward, terminated, truncated, info = self.env.step(action)
+        with torch.no_grad():
+            for i in range(1, self.num_episodes + 1):
+                print(f"Collecting episode {i}...")
+                state, _ = self.env.reset()
+                self._instantiate_tree_from_root(state)
+                while 1:
+                    mcts_policy, value_target = self.mcts()
+                    action = self.np_generator.choice(self.num_actions, p=mcts_policy)
+                    next_state, reward, terminated, truncated, info = self.env.step(action)
 
-                if truncated:
-                    reward = self._bootstrap(reward, next_state)
-                    terminated = True
+                    if terminated:
+                        self.buffer.add(Sample(state, reward, mcts_policy))
+                        break
+                    else:
+                        self.buffer.add(Sample(state, value_target, mcts_policy))
 
-                self.buffer.add(Sample(state, reward, mcts_policy), terminated)
+                    state = next_state
 
-                if terminated:
-                    break
-                state = next_state
+                    if self.reset_tree:  # Update the tree.
+                        self._instantiate_tree_from_root(state)
+                    else:
+                        self.tree.advance(action)
 
-                if self.reset_tree:  # Update the tree.
-                    self._instantiate_tree_from_root(state)
-                else:
-                    self.tree.advance(action)
-
-            discounted_reward = info['episode']['r']
-            print(f"Episode {i} discounted reward: {discounted_reward}")
+                discounted_reward = info['episode']['r']
+                print(f"Episode {i} discounted reward: {discounted_reward}")
 
     def eval(self, search: bool = False) -> np.ndarray:
         """Evaluate the agent."""

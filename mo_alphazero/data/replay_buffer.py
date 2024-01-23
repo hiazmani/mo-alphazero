@@ -13,13 +13,11 @@ class ReplayBuffer:
         self.buffer = []
         self.partial = []
 
-    def add(self, sample: Sample, done: bool):
+    def add(self, sample: Sample):
         """Add a new sample to the buffer."""
-        self.partial.append(sample)
-        if done:
-            self._add_partial_to_buffer()
+        self.buffer.append(sample)
 
-    def _add_partial_to_buffer(self):
+    def _add_partial_to_buffer(self):  # TODO: Possibly deprecated.
         """Add a completed trajectory to the buffer with its total reward."""
         total_reward = np.zeros(self.num_objectives)
         for sample in reversed(self.partial):

@@ -2,7 +2,6 @@ import torch
 import numpy as np
 import torch.nn as nn
 
-from mo_alphazero.custom_types import TensorState, TensorPolicy, TensorVector
 from typing import Tuple
 
 
@@ -14,7 +13,7 @@ def mlp_block(hidden_dims: Tuple[int, ...]) -> nn.Sequential:
     return nn.Sequential(*layers)
 
 
-def init_weights(m, std=np.sqrt(2.), bias_const=0.01):
+def init_weights(m: nn.Module, std: float = np.sqrt(2.), bias_const: float = 1e-1) -> None:
     if isinstance(m, nn.Linear):
         torch.nn.init.xavier_uniform_(m.weight, gain=std)
         torch.nn.init.constant_(m.bias, bias_const)
@@ -47,15 +46,15 @@ class Network(nn.Module):
 
         self.apply(init_weights)
 
-    def get_policy(self, state: TensorState) -> TensorPolicy:
+    def get_policy(self, state: torch.Tensor) -> torch.Tensor:
         """Get the policy from a state."""
         return self.policy_head(self.shared_layers(state))
 
-    def get_value(self, state: TensorState) -> TensorVector:
+    def get_value(self, state: torch.Tensor) -> torch.Tensor:
         """Get the value from a state."""
         return self.value_head(self.shared_layers(state))
 
-    def forward(self, state: TensorState) -> Tuple[TensorPolicy, TensorVector]:
+    def forward(self, state: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         """Get the policy and value from a state."""
         shared_out = self.shared_layers(state)
         return self.policy_head(shared_out), self.value_head(shared_out)
