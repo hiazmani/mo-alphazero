@@ -32,7 +32,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Run an experiment.')
     parser.add_argument('--env_id', type=str, default='deep-sea-treasure-concave-v0', help='The environment ID.')
     parser.add_argument('--gamma', type=float, default=1., help='The discount factor.')
-    parser.add_argument('--utility_func_name', type=str, default='dp_1_0', help='The utility function name.')
+    parser.add_argument('--utility_func_name', type=str, default='dp_0.99_0.01', help='The utility function name.')
     parser.add_argument('--num_train_iters', type=int, default='100', help='The number of training iterations.')
     parser.add_argument('--seed', type=int, default='42', help='The random seed.')
     args = parser.parse_args()

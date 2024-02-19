@@ -25,7 +25,7 @@ class MOAlphaZero:
                  gamma: float,
                  u_func: UtilityFunction,
                  num_episodes: int = 50,
-                 num_rollouts: int = 2000,
+                 num_rollouts: int = 1000,
                  add_dirichlet_noise: bool = True,
                  dirichlet_weight: float = 0.25,
                  puct_coef: float = 3.0,
@@ -36,9 +36,9 @@ class MOAlphaZero:
                  value_hidden_dims: Tuple[int, ...] = (64,),
                  batch_size: int = 32,
                  epochs: int = 16,
-                 lr: float = 0.0003,
+                 lr: float = 0.0001,
                  v_coef: float = 0.5,
-                 e_coef: float = 0.001,
+                 e_coef: float = 0.0,
                  device: str = "cpu",
                  seed: int = 42,
                  log: bool = False,
@@ -152,7 +152,7 @@ class MOAlphaZero:
             for states, policies, values in dataloader:
                 pred_log_policies, pred_values = self.model(states)
                 pred_policies = torch.exp(pred_log_policies)
-                policy_loss = -torch.mean(torch.sum(pred_policies * policies, dim=1))
+                policy_loss = -torch.mean(torch.sum(pred_log_policies * policies, dim=1))
                 value_loss = F.mse_loss(pred_values, values)
                 entropy_loss = torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
                 loss = policy_loss + self.v_coef * value_loss + self.e_coef * entropy_loss
@@ -179,8 +179,8 @@ class MOAlphaZero:
     def _bootstrap(self, reward: Vector, next_state: State) -> Vector:
         """Bootstrap the value prediction when the episode is truncated."""
         tensor_state = torch.tensor(next_state, dtype=torch.float32)
-        value_pred = self.model.get_value(tensor_state)
-        return reward + self.gamma * value_pred.to("cpu").detach().numpy()
+        value_pred = self.model.get_value(tensor_state).to("cpu").detach().numpy()
+        return reward + self.gamma * value_pred
 
     def _puct_action_selection(self, current_node: Node) -> Action:
         """Compute the action according to the PUCT action selection mechanism."""
@@ -294,6 +294,9 @@ class MOAlphaZero:
 
                     if terminated:
                         self.buffer.add(Sample(state, reward, mcts_policy))
+                        break
+                    elif truncated:
+                        self.buffer.add(Sample(state, value_target, mcts_policy))
                         break
                     else:
                         self.buffer.add(Sample(state, value_target, mcts_policy))
