@@ -8,7 +8,7 @@ from copy import deepcopy
 from typing import Tuple, Dict
 from torch.utils.data import DataLoader
 
-from mo_alphazero.custom_types import Sample, State, Action, Vector, Policy
+from mo_alphazero.custom_types import Sample, State, Action, Vector, Policy, Transition
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.data.sample_dataset import create_dataset
 from mo_alphazero.utility.utility_function import UtilityFunction
@@ -24,18 +24,21 @@ class MOAlphaZero:
                  num_objectives: int,
                  gamma: float,
                  u_func: UtilityFunction,
-                 num_episodes: int = 50,
+                 num_episodes: int = 100,
+                 keep_iters: int = 5,
+                 real_frac: float = 0.5,
+                 real_frac_decay: float = 1.0,
                  num_rollouts: int = 1000,
                  add_dirichlet_noise: bool = True,
-                 dirichlet_weight: float = 0.25,
+                 dirichlet_weight: float = 0.25,  # TODO: Try 2.5 rule of thumb is 10 / branching factor
                  puct_coef: float = 3.0,
                  temp: float = 1.0,
                  reset_tree: bool = True,
                  shared_hidden_dims: Tuple[int, ...] = (64, 64),
-                 policy_hidden_dims: Tuple[int, ...] = (64,),
-                 value_hidden_dims: Tuple[int, ...] = (64,),
+                 policy_hidden_dims: Tuple[int, ...] = (64,),  # Two layers.
+                 value_hidden_dims: Tuple[int, ...] = (64,),  # Two layers.
                  batch_size: int = 32,
-                 epochs: int = 16,
+                 epochs: int = 2,  # TODO: Hendrik does one.
                  lr: float = 0.0001,
                  v_coef: float = 0.5,
                  e_coef: float = 0.0,
@@ -90,7 +93,14 @@ class MOAlphaZero:
         self.torch_generator.manual_seed(self.seed)
 
         # Set the buffer and tree.
-        self.buffer = ReplayBuffer(num_objectives=num_objectives, gamma=gamma)
+        self.keep_iters = keep_iters
+        self.real_frac = real_frac
+        self.real_frac_decay = real_frac_decay
+        self.buffer = ReplayBuffer(num_objectives=num_objectives,
+                                   gamma=gamma,
+                                   keep_iters=keep_iters,
+                                   real_frac=real_frac,
+                                   real_frac_decay=real_frac_decay)
         self.tree = None
 
         self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr)  # Setup model optimiser.
@@ -102,6 +112,9 @@ class MOAlphaZero:
             'num_objectives': self.num_objectives,
             'gamma': self.gamma,
             'num_episodes': self.num_episodes,
+            'keep_iters': self.keep_iters,
+            'real_frac': self.real_frac,
+            'real_frac_decay': self.real_frac_decay,
             'num_rollouts': self.num_rollouts,
             'add_dirichlet_noise': self.add_dirichlet_noise,
             'dirichlet_weight': self.dirichlet_weight,
@@ -188,7 +201,7 @@ class MOAlphaZero:
         prior_probs = np.exp(current_node.children_prior_logits)
         prior_probs = prior_probs / np.sum(prior_probs)
         visits = current_node.children_visits
-        q_utilities = self.u_func(q_values)  # TODO: Check whether scaling of utility function makes a difference?
+        q_utilities = self.u_func(q_values, normalise=True)
         values = q_utilities + self.puct_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
         return np.argmax(values)
 
@@ -219,9 +232,6 @@ class MOAlphaZero:
         if terminated:
             prior_logits = np.zeros(self.num_actions)
             value = np.zeros(self.num_objectives)
-        elif truncated:
-            prior_logits = self.model.get_policy(tensor_state).to("cpu").detach().numpy()
-            value = self._bootstrap(reward, next_state)
         else:
             prior_logits, value = self.model(tensor_state)
             prior_logits = prior_logits.to("cpu").detach().numpy()
@@ -281,25 +291,22 @@ class MOAlphaZero:
     def collect_episodes(self):
         """Collect episodes using MCTS."""
         self.model.eval()  # Set the model to evaluation mode.
-        self.buffer.clear()  # Clear the replay buffer.
+        self.buffer.init_new_buffer()  # Initialise a new replay buffer.
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
                 print(f"Collecting episode {i}...")
                 state, _ = self.env.reset()
                 self._instantiate_tree_from_root(state)
                 while 1:
-                    mcts_policy, value_target = self.mcts()
+                    mcts_policy, mcts_value = self.mcts()
                     action = self.np_generator.choice(self.num_actions, p=mcts_policy)
                     next_state, reward, terminated, truncated, info = self.env.step(action)
 
-                    if terminated:
-                        self.buffer.add(Sample(state, reward, mcts_policy))
+                    transition = Transition(state, reward, mcts_value, mcts_policy, terminated, truncated)
+                    self.buffer.add(transition)
+
+                    if terminated or truncated:
                         break
-                    elif truncated:
-                        self.buffer.add(Sample(state, value_target, mcts_policy))
-                        break
-                    else:
-                        self.buffer.add(Sample(state, value_target, mcts_policy))
 
                     state = next_state
 
@@ -343,7 +350,7 @@ class MOAlphaZero:
 
         expected_utility = self.u_func.from_returns(np.array(rewards))
         if self.log:
-            wandb.log({"expected_utility": expected_utility})
+            wandb.log({"eval/expected_utility": expected_utility})
         return expected_utility
 
     def save_model(self, path: str):

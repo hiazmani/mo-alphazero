@@ -10,6 +10,8 @@ class UtilityFunction:
     def __init__(self,
                  u_func_np: Callable,
                  u_func_torch: Callable,
+                 min_u: float = -1.,
+                 max_u: float = 1.,
                  u_func_b_np: Callable = None,
                  u_func_b_torch: Callable = None,
                  u_func_bb_np: Callable = None,
@@ -18,6 +20,9 @@ class UtilityFunction:
                  ):
         self.u_func_np = u_func_np
         self.u_func_torch = u_func_torch
+        self.min_u = min_u
+        self.max_u = max_u
+
         self.u_func_b_np = u_func_b_np if u_func_b_np is not None else u_func_np
         self.u_func_b_torch = u_func_b_torch if u_func_b_torch is not None else u_func_torch
         self.u_func_bb_np = u_func_bb_np if u_func_bb_np is not None else u_func_np
@@ -25,31 +30,40 @@ class UtilityFunction:
 
         self.u_name = u_name
 
-    def __call__(self, vec: np.ndarray):
-        """Calculate the utility of a vector.
-
-        Note:
-            This squeezes and unsqueezes to not ask for a third variant of the function.
-        """
+    def __call__(self, vec: np.ndarray, normalise: bool = False) -> np.ndarray:
+        """Calculate the normalised utility of a vector."""
         if isinstance(vec, np.ndarray):
-            return self.u_func_np(vec)
+            utilities = self.u_func_np(vec)
         elif isinstance(vec, torch.Tensor):
-            return self.u_func_torch(vec)
+            utilities = self.u_func_torch(vec)
         else:
             raise NotImplementedError
+        if normalise:
+            utilities = self.normalise_utility(utilities)
+        return utilities
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f'UtilityFunction({self.u_name})'
 
-    def config(self):
+    def config(self) -> dict:
         """Return a config dictionary."""
         return {
             "u_name": self.u_name,
+            "min_u": self.min_u,
+            "max_u": self.max_u
         }
 
-    def from_dist(self, atoms: torch.Tensor, distribution: Categorical):
+    def normalise_utility(self, utilities: Union[np.ndarray, torch.Tensor]) -> Union[np.ndarray, torch.Tensor]:
+        """Normalise the utility function."""
+        return (utilities - self.min_u) / (self.max_u - self.min_u)
+
+    def from_dist(self,
+                  atoms: torch.Tensor,
+                  distribution: Categorical,
+                  normalise: bool = False
+                  ) -> torch.Tensor:
         """Calculate the expected utility from a distribution."""
-        return self.u_func(atoms) @ distribution.probs
+        return None
 
     def _array_from_returns(self, returns: np.ndarray) -> np.ndarray:
         """Calculate the expected utility from returns."""
@@ -75,11 +89,18 @@ class UtilityFunction:
             raise NotImplementedError
         return torch.mean(utilities, dim=-1)
 
-    def from_returns(self, returns: Union[torch.Tensor, np.ndarray]) -> Union[torch.Tensor, np.ndarray]:
+    def from_returns(self,
+                     returns: Union[torch.Tensor, np.ndarray],
+                     normalise: bool = False
+                     ) -> Union[torch.Tensor, np.ndarray]:
         """Calculate the expected utility from returns."""
         if isinstance(returns, np.ndarray):
-            return self._array_from_returns(returns)
+            utilities = self._array_from_returns(returns)
         elif isinstance(returns, torch.Tensor):
-            return self._tensor_from_returns(returns)
+            utilities = self._tensor_from_returns(returns)
         else:
             raise NotImplementedError
+
+        if normalise:
+            utilities = self.normalise_utility(utilities)
+        return utilities

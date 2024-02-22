@@ -15,3 +15,14 @@ class Sample:
     state: State
     value: Vector
     policy: Policy
+
+
+@dataclass
+class Transition:
+    """A transition from the environment."""
+    state: State
+    reward: Vector
+    mcts_value: Vector
+    policy: Policy
+    terminated: bool
+    truncated: bool
