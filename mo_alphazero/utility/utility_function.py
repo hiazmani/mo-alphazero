@@ -1,5 +1,6 @@
 import torch
 import numpy as np
+from mo_alphazero.custom_types import Vector
 from typing import Callable, Union
 from torch.distributions import Categorical
 
@@ -10,27 +11,31 @@ class UtilityFunction:
     def __init__(self,
                  u_func_np: Callable,
                  u_func_torch: Callable,
-                 min_u: float = -1.,
-                 max_u: float = 1.,
+                 min_vec: Vector = None,
+                 max_vec: Vector = None,
                  u_func_b_np: Callable = None,
                  u_func_b_torch: Callable = None,
                  u_func_bb_np: Callable = None,
                  u_func_bb_torch: Callable = None,
-                 u_name: str = 'utility function',  # Used for logging.
+                 u_name: str = 'utility function',
                  ):
         self.u_func_np = u_func_np
         self.u_func_torch = u_func_torch
-        self.min_u = min_u
-        self.max_u = max_u
 
         self.u_func_b_np = u_func_b_np if u_func_b_np is not None else u_func_np
         self.u_func_b_torch = u_func_b_torch if u_func_b_torch is not None else u_func_torch
         self.u_func_bb_np = u_func_bb_np if u_func_bb_np is not None else u_func_np
         self.u_func_bb_torch = u_func_bb_torch if u_func_bb_torch is not None else u_func_torch
 
+        assert min_vec is not None and max_vec is not None
+        self.min_vec = min_vec
+        self.max_vec = max_vec
+        self.min_u = self(min_vec, normalise=False)
+        self.max_u = self(max_vec, normalise=False)
+
         self.u_name = u_name
 
-    def __call__(self, vec: np.ndarray, normalise: bool = False) -> np.ndarray:
+    def __call__(self, vec: Vector, normalise: bool = False) -> np.ndarray:
         """Calculate the normalised utility of a vector."""
         if isinstance(vec, np.ndarray):
             utilities = self.u_func_np(vec)
@@ -49,8 +54,8 @@ class UtilityFunction:
         """Return a config dictionary."""
         return {
             "u_name": self.u_name,
-            "min_u": self.min_u,
-            "max_u": self.max_u
+            "min_vec": self.min_vec,
+            "max_vec": self.max_vec
         }
 
     def normalise_utility(self, utilities: Union[np.ndarray, torch.Tensor]) -> Union[np.ndarray, torch.Tensor]:
