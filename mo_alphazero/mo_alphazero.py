@@ -92,7 +92,7 @@ class MOAlphaZero:
         self.mcts_env = None
 
         # Setup model.
-        os.makedirs(checkpoint_dir, exist_ok=True)
+        os.makedirs(self.checkpoint_dir, exist_ok=True)
         self.curr_chkpt = 0
         self.model = Network(self.obs_dim,
                              self.num_objectives,
