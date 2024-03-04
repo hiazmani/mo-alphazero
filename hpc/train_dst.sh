@@ -30,4 +30,5 @@ export WANDB_DIR=$VSC_SCRATCH
 
 # Run the experiments.
 python3 ${EXPERIMENT_DIR}/run_experiment.py \
-  --config ${EXPERIMENT_DIR}/configs/dst.yaml
+  --config ${EXPERIMENT_DIR}/configs/dst.yaml \
+  --override-config mo_az.checkpoint_dir=${CHKPT_DIR} mo_az.buffer_dir=${BUFFERS_DIR}

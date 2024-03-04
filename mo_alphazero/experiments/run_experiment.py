@@ -79,9 +79,14 @@ def run_experiment(config: DictConfig):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Run an experiment.')
     parser.add_argument('--config', type=str, default='config/dst.yaml', help='The config file for the experiment.')
+    parser.add_argument('--override-config', type=str, default=None, help='Override parameters from the config file.')
     args = parser.parse_args()
 
     with open(args.config, 'r') as f:
         config = OmegaConf.load(f)
+
+    if args.override_config is not None:
+        override_config = OmegaConf.from_cli(args.override_config)
+        config = OmegaConf.merge(config, override_config)
 
     run_experiment(config)
