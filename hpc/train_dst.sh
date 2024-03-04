@@ -18,7 +18,7 @@ module load MuJoCo/2.2.2-GCCcore-11.3.0
 export OMP_NUM_THREADS=1
 
 # Define variables.
-EXPERIMENT_DIR="${VSC_HOME}/mo-alphazero/mo_alphazero/experiments"
+PROJ_DIR="${VSC_HOME}/mo-alphazero/mo_alphazero"
 CHKPT_DIR="${VSC_SCRATCH}/checkpoints"
 BUFFERS_DIR="${VSC_SCRATCH}/replay_buffers"
 
@@ -29,6 +29,6 @@ export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
 export WANDB_DIR=$VSC_SCRATCH
 
 # Run the experiments.
-python3 ${EXPERIMENT_DIR}/run_experiment.py \
-  --config ${EXPERIMENT_DIR}/configs/dst.yaml \
+python3 ${PROJ_DIR}/experiments/run_experiment.py \
+  --config ${PROJ_DIR}/configs/dst.yaml \
   --override-config mo_az.checkpoint_dir=${CHKPT_DIR} mo_az.buffer_dir=${BUFFERS_DIR}
