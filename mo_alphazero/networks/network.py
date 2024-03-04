@@ -2,10 +2,10 @@ import torch
 import numpy as np
 import torch.nn as nn
 
-from typing import Tuple
+from typing import Tuple, Sequence
 
 
-def mlp_block(hidden_dims: Tuple[int, ...]) -> nn.Sequential:
+def mlp_block(hidden_dims: Sequence[int]) -> nn.Sequential:
     """Create a block of fully connected layers with ReLU activations."""
     layers = []
     for hidden_in, hidden_out in zip(hidden_dims[:-1], hidden_dims[1:]):
@@ -26,12 +26,12 @@ class Network(nn.Module):
                  input_dim: int,
                  num_objectives: int,
                  num_actions: int,
-                 shared_hidden_dims: Tuple[int, ...],
-                 policy_hidden_dims: Tuple[int, ...],
-                 value_hidden_dims: Tuple[int, ...],
+                 shared_hidden_dims: Sequence[int],
+                 policy_hidden_dims: Sequence[int],
+                 value_hidden_dims: Sequence[int],
                  ):
         super(Network, self).__init__()
-        self.shared_layers = mlp_block((input_dim,) + shared_hidden_dims)
+        self.shared_layers = mlp_block([input_dim,] + list(shared_hidden_dims))
 
         self.policy_head = nn.Sequential(
             mlp_block(policy_hidden_dims),
