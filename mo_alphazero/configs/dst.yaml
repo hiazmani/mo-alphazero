@@ -3,7 +3,7 @@ experiment:
   num_train_iters: 100
 
 wandb:
-  log: false
+  log: true
   wandb_project_name: MO-AlphaZero
   wandb_entity: null
   wandb_mode: online
