@@ -1,7 +1,7 @@
 import torch
 import numpy as np
 from mo_alphazero.custom_types import Vector
-from typing import Callable, Union
+from typing import Callable, Union, Optional
 from torch.distributions import Categorical
 
 
@@ -11,12 +11,12 @@ class UtilityFunction:
     def __init__(self,
                  u_func_np: Callable,
                  u_func_torch: Callable,
-                 min_vec: Vector = None,
-                 max_vec: Vector = None,
-                 u_func_b_np: Callable = None,
-                 u_func_b_torch: Callable = None,
-                 u_func_bb_np: Callable = None,
-                 u_func_bb_torch: Callable = None,
+                 min_vec: Optional[Vector] = None,
+                 max_vec: Optional[Vector] = None,
+                 u_func_b_np: Optional[Callable] = None,
+                 u_func_b_torch: Optional[Callable] = None,
+                 u_func_bb_np: Optional[Callable] = None,
+                 u_func_bb_torch: Optional[Callable] = None,
                  u_name: str = 'utility function',
                  ):
         self.u_func_np = u_func_np
