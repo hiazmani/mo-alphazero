@@ -1,16 +1,16 @@
 import torch
 import wandb
+import os
 import gymnasium as gym
 import numpy as np
 import torch.nn.functional as F
 
 from copy import deepcopy
-from typing import Tuple, Dict
+from typing import Tuple, Dict, Optional, Sequence
 from torch.utils.data import DataLoader
 
-from mo_alphazero.custom_types import Sample, State, Action, Vector, Policy, Transition
+from mo_alphazero.custom_types import State, Action, Vector, Policy, Transition
 from mo_alphazero.data.replay_buffer import ReplayBuffer
-from mo_alphazero.data.sample_dataset import create_dataset
 from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.networks.network import Network
 from mo_alphazero.tree import Tree, Node
@@ -24,29 +24,35 @@ class MOAlphaZero:
                  num_objectives: int,
                  gamma: float,
                  u_func: UtilityFunction,
-                 num_episodes: int = 100,
+                 num_episodes: int = 5,
                  keep_iters: int = 5,
                  real_frac: float = 0.5,
                  real_frac_decay: float = 1.0,
                  num_rollouts: int = 1000,
                  add_dirichlet_noise: bool = True,
-                 dirichlet_weight: float = 0.25,  # TODO: Try 2.5 rule of thumb is 10 / branching factor
+                 dirichlet_weight: float = 2.5,
                  puct_coef: float = 3.0,
                  temp: float = 1.0,
                  reset_tree: bool = True,
-                 shared_hidden_dims: Tuple[int, ...] = (64, 64),
-                 policy_hidden_dims: Tuple[int, ...] = (64,),  # Two layers.
-                 value_hidden_dims: Tuple[int, ...] = (64,),  # Two layers.
+                 shared_hidden_dims: Sequence[int] = (64, 64),
+                 policy_hidden_dims: Sequence[int] = (64,),
+                 value_hidden_dims: Sequence[int] = (64,),
                  batch_size: int = 32,
-                 epochs: int = 2,  # TODO: Hendrik does one.
+                 epochs: int = 2,
                  lr: float = 0.0001,
                  v_coef: float = 0.5,
                  e_coef: float = 0.0,
+                 eval_episodes: int = 5,
+                 eval_search: bool = False,
                  device: str = "cpu",
                  seed: int = 42,
                  log: bool = False,
-                 log_freq: int = 100,
-                 name='MOAlphaZero',
+                 checkpoint_dir: str = "checkpoints",
+                 buffer_dir: str = "replay_buffers",
+                 wandb_project_name: str = "MO-AlphaZero",
+                 wandb_entity: Optional[str] = None,
+                 wandb_mode: str = "online",
+                 name: str = 'MOAlphaZero',
                  ):
         self.env = env
         self.num_objectives = num_objectives
@@ -67,10 +73,16 @@ class MOAlphaZero:
         self.lr = lr
         self.v_coef = v_coef
         self.e_coef = e_coef
+        self.eval_episodes = eval_episodes
+        self.eval_search = eval_search
         self.device = device
         self.seed = seed
         self.log = log
-        self.log_freq = log_freq
+        self.checkpoint_dir = os.path.join(checkpoint_dir, name)
+        self.buffer_dir = os.path.join(buffer_dir, name)
+        self.wandb_project_name = wandb_project_name
+        self.wandb_entity = wandb_entity
+        self.wandb_mode = wandb_mode
         self.name = name
 
         # Extract environment properties.
@@ -80,6 +92,8 @@ class MOAlphaZero:
         self.mcts_env = None
 
         # Setup model.
+        os.makedirs(checkpoint_dir, exist_ok=True)
+        self.curr_chkpt = 0
         self.model = Network(self.obs_dim,
                              self.num_objectives,
                              self.num_actions,
@@ -96,6 +110,7 @@ class MOAlphaZero:
         self.keep_iters = keep_iters
         self.real_frac = real_frac
         self.real_frac_decay = real_frac_decay
+        os.makedirs(self.buffer_dir, exist_ok=True)
         self.buffer = ReplayBuffer(num_objectives=num_objectives,
                                    gamma=gamma,
                                    keep_iters=keep_iters,
@@ -129,23 +144,32 @@ class MOAlphaZero:
             'lr': self.lr,
             'v_coef': self.v_coef,
             'e_coef': self.e_coef,
+            'eval_episodes': self.eval_episodes,
+            'eval_search': self.eval_search,
             'device': self.device,
             'seed': self.seed,
             'log': self.log,
-            'log_freq': self.log_freq,
+            'checkpoint_dir': self.checkpoint_dir,
+            'buffer_dir': self.buffer_dir,
+            'wandb_project_name': self.wandb_project_name,
+            'wandb_entity': self.wandb_entity,
+            'wandb_mode': self.wandb_mode,
             'name': self.name,
         }
 
     def setup_wandb(self):
         """Setup wandb."""
         if self.log:
-            wandb.init(project="mo-alphazero",
+            wandb.init(project=self.wandb_project_name,
+                       entity=self.wandb_entity,
+                       config=self.config(),
                        name=self.name,
-                       config=self.config())
+                       mode=self.wandb_mode,
+                       )
 
     def create_dataloader(self) -> DataLoader:
         """Create a dataloader from the replay buffer."""
-        dataset = create_dataset(self.buffer)
+        dataset = self.buffer.load_tensor_dataset(self.curr_chkpt)
         dataloader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, generator=self.torch_generator)
         return dataloader
 
@@ -156,7 +180,6 @@ class MOAlphaZero:
 
         for epoch in range(self.epochs):  # Do supervised learning epochs.
             log_dict = {
-                "epoch": epoch,
                 "policy_loss": 0,
                 "value_loss": 0,
                 "entropy_loss": 0,
@@ -187,7 +210,10 @@ class MOAlphaZero:
             log_str += f"Loss: {log_dict['loss']}"
             print(log_str)
 
-        return self.eval()
+        self.curr_chkpt += 1
+        self.save_model()
+        eu, neu = self.eval()
+        print(f'Model {self.curr_chkpt} - Expected Utility: {eu} - Normalised Expected Utility: {neu}')
 
     def _bootstrap(self, reward: Vector, next_state: State) -> Vector:
         """Bootstrap the value prediction when the episode is truncated."""
@@ -291,7 +317,7 @@ class MOAlphaZero:
     def collect_episodes(self):
         """Collect episodes using MCTS."""
         self.model.eval()  # Set the model to evaluation mode.
-        self.buffer.init_new_buffer()  # Initialise a new replay buffer.
+        self.load_model()
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
                 print(f"Collecting episode {i}...")
@@ -318,18 +344,21 @@ class MOAlphaZero:
                 discounted_reward = info['episode']['r']
                 print(f"Episode {i} discounted reward: {discounted_reward}")
 
-    def eval(self, search: bool = False) -> np.ndarray:
+        self.buffer.save_to_tensor_dataset(self.curr_chkpt)
+
+    def eval(self) -> Tuple[np.ndarray, np.ndarray]:
         """Evaluate the agent."""
         self.model.eval()  # Set the model to evaluation mode.
         rewards = []
 
         with torch.no_grad():
-            for _ in range(self.num_episodes):
+            for i in range(1, self.eval_episodes + 1):
+                print(f'Evaluating episode {i}...')
                 state, _ = self.env.reset()
                 self._instantiate_tree_from_root(state)
                 while 1:
-                    if search:
-                        policy = self.mcts()
+                    if self.eval_search:
+                        policy, _ = self.mcts()
                     else:
                         policy_logprobs = self.model.get_policy(torch.tensor(state, dtype=torch.float32))
                         policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
@@ -341,30 +370,55 @@ class MOAlphaZero:
 
                     state = next_state
 
-                    if search and not self.reset_tree:  # Update the tree.
+                    if self.eval_search and not self.reset_tree:  # Update the tree.
                         self.tree.advance(action)
                     else:
                         self._instantiate_tree_from_root(state)
 
                 rewards.append(info['episode']['r'])
 
-        expected_utility = self.u_func.from_returns(np.array(rewards))
-        if self.log:
-            wandb.log({"eval/expected_utility": expected_utility})
-        return expected_utility
+        rewards = np.array(rewards)
+        expected_utility = self.u_func.from_returns(rewards)
+        norm_expected_utility = self.u_func.from_returns(rewards, normalise=True)
 
-    def save_model(self, path: str):
+        if self.log:
+            wandb.log({
+                "eval/expected_utility": expected_utility,
+                "eval/norm_expected_utility": norm_expected_utility
+            })
+        return expected_utility, norm_expected_utility
+
+    def save_model(self):
         """Save the model to a file."""
+        path = os.path.join(self.checkpoint_dir, f'chkpt_{self.curr_chkpt}.pt')
         torch.save(self.model.state_dict(), path)
 
-    def load_model(self, path: str):
+    def load_model(self, chkpt: int = None):
         """Load the model from a file."""
-        self.model.load_state_dict(torch.load(path))
+        checkpoints = []
+        for f_name in os.listdir(self.checkpoint_dir):
+            if f_name.endswith('.pt'):
+                checkpoint_id = int(f_name.split('_')[-1].split('.')[0])
+                checkpoints.append((f_name, checkpoint_id))
 
-    def save_buffer(self, path: str):
-        """Save the buffer to a file."""
-        torch.save(self.buffer, path)
+        if not checkpoints:
+            return
 
-    def load_buffer(self, path: str):
-        """Load the buffer from a file."""
-        self.buffer = torch.load(path)
+        chckpts = sorted(checkpoints, key=lambda x: x[1])
+        last_chkpt_f, last_chkpt = chckpts[-1]
+
+        if chkpt is None:
+            if last_chkpt > self.curr_chkpt:
+                print(f'Loading model from {last_chkpt_f}')
+                self.curr_chkpt = last_chkpt  # Update the current checkpoint.
+                self.model.load_state_dict(torch.load(os.path.join(self.checkpoint_dir, last_chkpt_f)))
+            else:
+                print('No newer model available.')
+        else:
+            for f_name, chkpt_id in chckpts:
+                if chkpt_id == chkpt:
+                    print(f'Loading model from {f_name}')
+                    self.curr_chkpt = last_chkpt  # Update the current checkpoint.
+                    self.model.load_state_dict(torch.load(os.path.join(self.checkpoint_dir, f_name)))
+                    break
+            print(f'Checkpoint {chkpt} not found.')
