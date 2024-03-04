@@ -123,7 +123,8 @@ class MOAlphaZero:
 
     def config(self) -> Dict:
         """Get the config of the algorithm."""
-        return {
+        u_config = self.u_func.config()
+        exp_config = {
             'num_objectives': self.num_objectives,
             'gamma': self.gamma,
             'num_episodes': self.num_episodes,
@@ -156,6 +157,7 @@ class MOAlphaZero:
             'wandb_mode': self.wandb_mode,
             'name': self.name,
         }
+        return {**exp_config, **u_config}
 
     def setup_wandb(self):
         """Setup wandb."""

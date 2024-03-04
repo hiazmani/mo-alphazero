@@ -1,23 +1,22 @@
 experiment:
+  num_workers: 20
   num_train_iters: 100
 
 wandb:
-  log: true
+  log: false
   wandb_project_name: MO-AlphaZero
   wandb_entity: null
   wandb_mode: online
 
 environment:
   env_id: deep-sea-treasure-concave-v0
-  gamma: 0.99
-  max_episode_steps: 1000
-  one_hot_wrapper: False
+  gamma: 1.0
 
 utility_function:
   u_name: dp_0.99_0.01
 
 mo_az:
-  num_episodes: 5
+  num_episodes: 10
   keep_iters: 5
   real_frac: 0.5
   real_frac_decay: 1.0
@@ -27,16 +26,16 @@ mo_az:
   puct_coef: 3.0
   temp: 1.0
   reset_tree: true
-  shared_hidden_dims: [64, 64]
-  policy_hidden_dims: [64,]
-  value_hidden_dims: [64,]
+  shared_hidden_dims: [128, 128]
+  policy_hidden_dims: [128,]
+  value_hidden_dims: [128,]
   batch_size: 32
   epochs: 2
   lr: 0.0001
   v_coef: 0.5
   e_coef: 0.0
-  eval_episodes: 5
-  eval_search: False
+  eval_episodes: 30
+  eval_search: true
   device: cpu
   seed: 42
   checkpoint_dir: checkpoints

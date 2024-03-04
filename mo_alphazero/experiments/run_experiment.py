@@ -1,44 +1,87 @@
 import argparse
 import random
 import torch
+import multiprocessing
 import numpy as np
-from mo_alphazero.environments import setup_env
+
+from omegaconf import DictConfig, OmegaConf
+from mo_alphazero.environments import setup_env, min_max_vec
 from mo_alphazero.mo_alphazero import MOAlphaZero
 from mo_alphazero.utility import make_u
 
 
-def run_experiment(env_id: str,
-                   gamma: float,
-                   utility_func_name: str,
-                   num_train_iters: int = 5,
-                   seed: int = 42):
+def setup_run_name(config: DictConfig) -> str:
+    """Setup the run name."""
+    run_name = f"{config.environment.env_id}_{config.utility_function.u_name}_{config.mo_az.seed}"
+    return run_name
+
+
+def setup_agent(config: DictConfig) -> MOAlphaZero:
     """Run an experiment by collecting episodes and training the agent."""
     # Seeding
-    torch.manual_seed(seed)
-    np.random.seed(seed)
-    random.seed(seed)
+    torch.manual_seed(config.mo_az.seed)
+    np.random.seed(config.mo_az.seed)
+    random.seed(config.mo_az.seed)
 
-    env, num_objectives = setup_env(env_id, gamma=gamma)
-    utility_func = make_u(utility_func_name)
-    agent = MOAlphaZero(env, num_objectives, gamma, utility_func, seed=seed)
-    for i in range(num_train_iters):
+    env, num_objectives = setup_env(config.environment.env_id, config.environment.gamma)
+    min_vec, max_vec = min_max_vec(config.environment.env_id)
+    u_func = make_u(config.utility_function.u_name, min_vec, max_vec)
+    name = setup_run_name(config)
+
+    # Extract parameters.
+    mo_az_params = OmegaConf.to_container(config.mo_az, resolve=True)
+    wandb_params = OmegaConf.to_container(config.wandb, resolve=True)
+
+    agent = MOAlphaZero(env=env,
+                        num_objectives=num_objectives,
+                        gamma=config.environment.gamma,
+                        u_func=u_func,
+                        name=name,
+                        **mo_az_params,
+                        **wandb_params, )
+    return agent
+
+
+def run_single_worker(config: DictConfig):
+    agent = setup_agent(config)
+    agent.setup_wandb()
+    for i in range(config.experiment.num_train_iters):
         agent.collect_episodes()
         agent.train()
-        utility = agent.eval()
-        print(f'Iteration {i} - Utility: {utility}')
+
+
+def collector_worker(config: DictConfig):
+    """Initialise a collector worker to collect episodes."""
+    agent = setup_agent(config)
+    agent.collect_episodes()
+
+
+def run_multi_worker(config: DictConfig):
+    """Run an experiment with multiple workers."""
+    train_agent = setup_agent(config)
+    train_agent.setup_wandb()
+    configs = [config for _ in range(config.experiment.num_workers)]
+
+    with multiprocessing.Pool(processes=config.experiment.num_workers) as pool:
+        for i in range(config.experiment.num_train_iters):
+            pool.map(collector_worker, configs)
+            train_agent.train()
+
+
+def run_experiment(config: DictConfig):
+    """Run an experiment."""
+    if config.experiment.num_workers == 1:
+        run_single_worker(config)
+    else:
+        run_multi_worker(config)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Run an experiment.')
-    parser.add_argument('--env_id', type=str, default='deep-sea-treasure-concave-v0', help='The environment ID.')
-    parser.add_argument('--gamma', type=float, default=1., help='The discount factor.')
-    parser.add_argument('--utility_func_name', type=str, default='dp_0.99_0.01', help='The utility function name.')
-    parser.add_argument('--num_train_iters', type=int, default='100', help='The number of training iterations.')
-    parser.add_argument('--seed', type=int, default='42', help='The random seed.')
+    parser.add_argument('--config', type=str, default='config/dst.yaml', help='The config file for the experiment.')
     args = parser.parse_args()
 
-    run_experiment(args.env_id,
-                   args.gamma,
-                   args.utility_func_name,
-                   num_train_iters=args.num_train_iters,
-                   seed=args.seed)
+    with open(args.config, 'r') as f:
+        config = OmegaConf.load(f)
+
+    run_experiment(config)
