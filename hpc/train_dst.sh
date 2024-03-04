@@ -18,7 +18,7 @@ module load MuJoCo/2.2.2-GCCcore-11.3.0
 export OMP_NUM_THREADS=1
 
 # Define variables.
-EXPERIMENT_DIR="${VSC_HOME}/mo_alphazero/experiments"
+EXPERIMENT_DIR="${VSC_HOME}/mo-alphazero/mo_alphazero/experiments"
 CHKPT_DIR="${VSC_SCRATCH}/checkpoints"
 BUFFERS_DIR="${VSC_SCRATCH}/replay_buffers"
 
