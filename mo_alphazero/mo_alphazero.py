@@ -97,9 +97,9 @@ class MOAlphaZero:
         self.model = Network(self.obs_dim,
                              self.num_objectives,
                              self.num_actions,
-                             shared_hidden_dims,
-                             policy_hidden_dims,
-                             value_hidden_dims)
+                             self.shared_hidden_dims,
+                             self.policy_hidden_dims,
+                             self.value_hidden_dims)
 
         # Set the random number generators.
         self.np_generator = np.random.default_rng(self.seed)
@@ -111,11 +111,12 @@ class MOAlphaZero:
         self.real_frac = real_frac
         self.real_frac_decay = real_frac_decay
         os.makedirs(self.buffer_dir, exist_ok=True)
-        self.buffer = ReplayBuffer(num_objectives=num_objectives,
-                                   gamma=gamma,
-                                   keep_iters=keep_iters,
-                                   real_frac=real_frac,
-                                   real_frac_decay=real_frac_decay)
+        self.buffer = ReplayBuffer(num_objectives=self.num_objectives,
+                                   gamma=self.gamma,
+                                   keep_iters=self.keep_iters,
+                                   real_frac=self.real_frac,
+                                   real_frac_decay=self.real_frac_decay,
+                                   buffer_dir=self.buffer_dir)
         self.tree = None
 
         self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr)  # Setup model optimiser.
