@@ -78,8 +78,15 @@ def run_experiment(config: DictConfig):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Run an experiment.')
-    parser.add_argument('--config', type=str, default='config/dst.yaml', help='The config file for the experiment.')
-    parser.add_argument('--override-config', type=str, default=None, help='Override parameters from the config file.')
+    parser.add_argument('--config',
+                        type=str,
+                        default='config/dst.yaml',
+                        help='The config file for the experiment.')
+    parser.add_argument('--override-config',
+                        nargs="+",
+                        type=str,
+                        default=None,
+                        help='Override parameters from the config file.')
     args = parser.parse_args()
 
     with open(args.config, 'r') as f:
