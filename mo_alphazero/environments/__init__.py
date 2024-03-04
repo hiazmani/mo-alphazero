@@ -1,4 +1,6 @@
+import numpy as np
 import mo_gymnasium as mo_gym
+
 from mo_alphazero.environments.one_hot_wrapper import OneHotObservations
 from gymnasium.wrappers import TimeLimit
 
@@ -13,6 +15,22 @@ def default_timesteps(env_id):
     else:
         raise NotImplementedError
     return max_episode_steps
+
+
+def min_max_vec(env_id):
+    timesteps = default_timesteps(env_id)
+    if env_id == 'deep-sea-treasure-concave-v0':
+        min_vec = np.array([0, -1 * timesteps])
+        max_vec = np.array([124, -19])
+    elif env_id == 'minecart-v0':
+        min_vec = np.array([0, 0, -1 * timesteps])
+        max_vec = np.array([1.5, 1.5, 0.])
+    elif env_id == 'mo-reacher-v4':
+        min_vec = np.array([-1, -1, -1, -1]) * timesteps
+        max_vec = np.array([1, 1, 1, 1]) * timesteps
+    else:
+        raise NotImplementedError
+    return min_vec, max_vec
 
 
 def setup_env(env_id: str, gamma: float = 1.0):
