@@ -69,7 +69,7 @@ class ReplayBuffer:
         filename = f'{self.buffer_dir}/{uuid.uuid4()}_{curr_model_chkpt}.pt'
         torch.save(tensor_dataset, filename)
 
-    def load_tensor_dataset(self, curr_model_chkpt: int):
+    def load_tensor_dataset(self, curr_model_chkpt: int) -> ConcatDataset:
         """Load the replay buffer as a dataset of tensors."""
         buffer_files = [f_name for f_name in os.listdir(self.buffer_dir) if f_name.endswith('.pt')]
         keep_buffer_files = []
