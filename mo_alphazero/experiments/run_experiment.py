@@ -17,7 +17,7 @@ def setup_run_name(config: DictConfig) -> str:
     return run_name
 
 
-def setup_agent(config: DictConfig) -> MOAlphaZero:
+def setup_agent(config: DictConfig, uid: str) -> MOAlphaZero:
     """Run an experiment by collecting episodes and training the agent."""
     # Seeding
     torch.manual_seed(config.mo_az.seed)
@@ -38,35 +38,37 @@ def setup_agent(config: DictConfig) -> MOAlphaZero:
                         gamma=config.environment.gamma,
                         u_func=u_func,
                         name=name,
-                        uid=str(uuid.uuid4()),
+                        uid=uid,
                         **mo_az_params,
                         **wandb_params, )
     return agent
 
 
 def run_single_worker(config: DictConfig):
-    agent = setup_agent(config)
+    agent = setup_agent(config, uid=str(uuid.uuid4()))
     agent.setup_wandb()
     for i in range(config.experiment.num_train_iters):
         agent.collect_episodes()
         agent.train()
 
 
-def collector_worker(config: DictConfig):
+def collector_worker(worker_input: tuple[DictConfig, str]):
     """Initialise a collector worker to collect episodes."""
-    agent = setup_agent(config)
+    config, uid = worker_input
+    agent = setup_agent(config, uid)
     agent.collect_episodes()
 
 
 def run_multi_worker(config: DictConfig):
     """Run an experiment with multiple workers."""
-    train_agent = setup_agent(config)
+    uid = str(uuid.uuid4())
+    worker_inputs = [(config, uid) for _ in range(config.experiment.num_workers)]
+    train_agent = setup_agent(config, uid)
     train_agent.setup_wandb()
-    configs = [config for _ in range(config.experiment.num_workers)]
 
     with multiprocessing.Pool(processes=config.experiment.num_workers) as pool:
         for i in range(config.experiment.num_train_iters):
-            pool.map(collector_worker, configs)
+            pool.map(collector_worker, worker_inputs)
             train_agent.train()
 
 
