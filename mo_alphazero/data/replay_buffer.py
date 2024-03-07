@@ -47,18 +47,21 @@ class ReplayBuffer:
     def to_tensor_dataset(self) -> TensorDataset:
         """Create a dataset from the replay buffer."""
         states = []
+        accrued_rewards = []
         policies = []
         values = []
 
         for sample in self.buffer:
             states.append(sample.state)
+            accrued_rewards.append(sample.accrued_reward)
             policies.append(sample.policy)
             values.append(sample.value)
 
         states = torch.tensor(np.array(states), dtype=torch.float32)
+        accrued_rewards = torch.tensor(np.array(accrued_rewards), dtype=torch.float32)
         policies = torch.tensor(np.array(policies), dtype=torch.float32)
         values = torch.tensor(np.array(values), dtype=torch.float32)
-        dataset = TensorDataset(states, policies, values)
+        dataset = TensorDataset(states, accrued_rewards, policies, values)
         return dataset
 
     def save_to_tensor_dataset(self, curr_model_chkpt: int):
