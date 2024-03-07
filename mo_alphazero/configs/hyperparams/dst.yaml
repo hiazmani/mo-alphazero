@@ -1,5 +1,5 @@
 experiment:
-  num_workers: 20
+  num_workers: 10
   num_train_iters: 100
 
 wandb:

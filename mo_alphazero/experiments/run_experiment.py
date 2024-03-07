@@ -2,6 +2,7 @@ import argparse
 import random
 import torch
 import multiprocessing
+import uuid
 import numpy as np
 
 from omegaconf import DictConfig, OmegaConf
@@ -37,6 +38,7 @@ def setup_agent(config: DictConfig) -> MOAlphaZero:
                         gamma=config.environment.gamma,
                         u_func=u_func,
                         name=name,
+                        uid=str(uuid.uuid4()),
                         **mo_az_params,
                         **wandb_params, )
     return agent

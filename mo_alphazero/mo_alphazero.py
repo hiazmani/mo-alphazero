@@ -53,6 +53,7 @@ class MOAlphaZero:
                  wandb_entity: Optional[str] = None,
                  wandb_mode: str = "online",
                  name: str = 'MOAlphaZero',
+                 uid: Optional[str] = None,
                  ):
         self.env = env
         self.num_objectives = num_objectives
@@ -78,12 +79,15 @@ class MOAlphaZero:
         self.device = device
         self.seed = seed
         self.log = log
-        self.checkpoint_dir = os.path.join(checkpoint_dir, name)
-        self.buffer_dir = os.path.join(buffer_dir, name)
         self.wandb_project_name = wandb_project_name
         self.wandb_entity = wandb_entity
         self.wandb_mode = wandb_mode
         self.name = name
+        self.uid = uid if uid is not None else name
+
+        # Setup directories.
+        self.checkpoint_dir = os.path.join(checkpoint_dir, uid)
+        self.buffer_dir = os.path.join(buffer_dir, uid)
 
         # Extract environment properties.
         self.obs_dim = env.observation_space.shape[0]
@@ -157,6 +161,7 @@ class MOAlphaZero:
             'wandb_entity': self.wandb_entity,
             'wandb_mode': self.wandb_mode,
             'name': self.name,
+            'uid': self.uid,
         }
         return {**exp_config, **u_config}
 
