@@ -30,6 +30,6 @@ export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
 export WANDB_DIR=$VSC_SCRATCH
 
 # Run the experiments.
-python3 ${PROJ_DIR}/experiments/run_experiment.py \
+python3 ${PROJ_DIR}/experiments/grid_search.py \
   --config ${PROJ_DIR}/configs/hyperparams/dst.yaml \
   --override-config mo_az.checkpoint_dir=${CHKPT_DIR} mo_az.buffer_dir=${BUFFERS_DIR}
