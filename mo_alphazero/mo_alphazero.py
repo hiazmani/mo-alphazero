@@ -6,10 +6,10 @@ import numpy as np
 import torch.nn.functional as F
 
 from copy import deepcopy
-from typing import Tuple, Dict, Optional, Sequence
+from typing import Optional, Sequence
 from torch.utils.data import DataLoader
 
-from mo_alphazero.custom_types import State, Action, Vector, Policy, Transition
+from mo_alphazero.custom_types import State, Action, Vector, Policy, Transition, Episode
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.networks.network import Network
@@ -122,7 +122,7 @@ class MOAlphaZero:
         self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr)  # Setup model optimiser.
         self.global_step = 0  # Global step counter.
 
-    def config(self) -> Dict:
+    def config(self) -> dict:
         """Get the config of the algorithm."""
         u_config = self.u_func.config()
         exp_config = {
@@ -188,8 +188,8 @@ class MOAlphaZero:
                 "entropy_loss": 0,
                 "loss": 0,
             }
-            for states, policies, values in dataloader:
-                pred_log_policies, pred_values = self.model(states)
+            for states, accrued_rewards, policies, values in dataloader:
+                pred_log_policies, pred_values = self.model(states, accrued_rewards)
                 pred_policies = torch.exp(pred_log_policies)
                 policy_loss = -torch.mean(torch.sum(pred_log_policies * policies, dim=1))
                 value_loss = F.mse_loss(pred_values, values)
@@ -218,15 +218,16 @@ class MOAlphaZero:
         eu, neu = self.eval()
         print(f'Model {self.curr_chkpt} - Expected Utility: {eu} - Normalised Expected Utility: {neu}')
 
-    def _bootstrap(self, reward: Vector, next_state: State) -> Vector:
+    def _bootstrap(self, reward: Vector, next_state: State, next_accrued_reward: Vector) -> Vector:
         """Bootstrap the value prediction when the episode is truncated."""
         tensor_state = torch.tensor(next_state, dtype=torch.float32)
-        value_pred = self.model.get_value(tensor_state).to("cpu").detach().numpy()
+        tensor_nar = torch.tensor(next_accrued_reward, dtype=torch.float32)
+        value_pred = self.model.get_value(tensor_state, tensor_nar).to("cpu").detach().numpy()
         return reward + self.gamma * value_pred
 
     def _puct_action_selection(self, current_node: Node) -> Action:
         """Compute the action according to the PUCT action selection mechanism."""
-        q_values = current_node.compute_q_values(self.gamma)
+        q_values = current_node.compute_q_values()
         prior_probs = np.exp(current_node.children_prior_logits)
         prior_probs = prior_probs / np.sum(prior_probs)
         visits = current_node.children_visits
@@ -234,7 +235,7 @@ class MOAlphaZero:
         values = q_utilities + self.puct_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
         return np.argmax(values)
 
-    def _select(self, current_node: Node) -> Tuple[Node, Action, State, Vector, bool, bool, bool]:
+    def _select(self, current_node: Node) -> tuple[Node, Action, State, Vector, bool, bool, bool]:
         """Perform the selection step of AlphaZero. This uses an action-selection mechanism, usually UCB."""
         to_expand = True
         while 1:
@@ -258,11 +259,13 @@ class MOAlphaZero:
                 truncated: bool) -> Node:
         """Perform the expansion step of AlphaZero."""
         tensor_state = torch.tensor(next_state, dtype=torch.float32)
+        accrued_reward = current_node.accrued_reward + reward * (self.gamma ** current_node.depth)
+        tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
         if terminated:
             prior_logits = np.zeros(self.num_actions)
             value = np.zeros(self.num_objectives)
         else:
-            prior_logits, value = self.model(tensor_state)
+            prior_logits, value = self.model(tensor_state, tensor_ar)
             prior_logits = prior_logits.to("cpu").detach().numpy()
             value = value.to("cpu").detach().numpy()
 
@@ -289,24 +292,31 @@ class MOAlphaZero:
             parent_node.value = parent_node.value + (total_ret - parent_node.value) / parent_visits  # Parent update.
             current_node = parent_node  # Update node.
 
-    def _instantiate_tree_from_root(self, root_state: State):
+    def _instantiate_tree_from_root(self, root_state: State, accrued_reward: Vector):
         """Initializes tree state at search root."""
         tensor_state = torch.tensor(root_state, dtype=torch.float32)
-        prior_logits, value = self.model(tensor_state)
+        tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
+        prior_logits, value = self.model(tensor_state, tensor_ar)
         prior_logits = prior_logits.to("cpu").detach().numpy()
         value = value.to("cpu").detach().numpy()
         root_valid_actions = np.ones(self.num_actions, dtype=bool)
+
         if self.add_dirichlet_noise:
             dirichlet_noise = self.np_generator.dirichlet(self.dirichlet_weight * np.ones(self.num_actions))
             prior_logits = (1 - self.dirichlet_weight) * prior_logits + self.dirichlet_weight * dirichlet_noise
-        self.tree = Tree(num_objectives=self.num_objectives,
-                         temp=self.temp,
-                         root_state_emb=tensor_state,
-                         root_value=value,
-                         root_children_prior_logits=prior_logits,
-                         root_valid_actions=root_valid_actions)
 
-    def mcts(self) -> Tuple[Policy, Vector]:
+        self.tree = Tree(
+            root_state_emb=tensor_state,
+            root_accrued_reward=accrued_reward,
+            root_value=value,
+            root_children_prior_logits=prior_logits,
+            root_valid_actions=root_valid_actions,
+            gamma=self.gamma,
+            num_objectives=self.num_objectives,
+            temp=self.temp,
+        )
+
+    def mcts(self) -> tuple[Policy, Vector]:
         """Perform Monte Carlo Tree Search to get the policy."""
         for rollout in range(self.num_rollouts):
             self.mcts_env = deepcopy(self.env)
@@ -317,72 +327,83 @@ class MOAlphaZero:
             self._backup(current_node)
         return self.tree.return_results()
 
+    def _reset_env(self) -> tuple[State, Vector, int]:
+        """Reset the environment and return the initial state."""
+        state, _ = self.env.reset()
+        accrued_reward = np.zeros(self.num_objectives)
+        return state, accrued_reward, 0
+
+    def _collect_episode(self, search: bool = True) -> tuple[Episode, Vector]:
+        transitions = []
+        state, accrued_reward, timestep = self._reset_env()
+        self._instantiate_tree_from_root(state, accrued_reward)
+
+        while 1:
+            if search:
+                policy, value = self.mcts()
+            else:
+                tensor_state = torch.tensor(state, dtype=torch.float32)
+                tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
+                policy_logprobs, value = self.model(tensor_state, tensor_ar)
+                policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
+
+            action = self.np_generator.choice(self.num_actions, p=policy)
+            next_state, reward, terminated, truncated, info = self.env.step(action)
+            reward = np.array(reward)
+
+            transition = Transition(
+                state=state,
+                accrued_reward=accrued_reward,
+                reward=reward,
+                value=value,
+                policy=policy,
+                terminated=terminated,
+                truncated=truncated
+            )
+            transitions.append(transition)
+
+            state = next_state
+            accrued_reward = accrued_reward + (self.gamma ** timestep) * reward
+            timestep += 1
+
+            if terminated or truncated:
+                break
+
+            if self.reset_tree:  # Update the tree.
+                self._instantiate_tree_from_root(state, accrued_reward)
+            else:
+                self.tree.advance(action)
+
+        return transitions, accrued_reward
+
     def collect_episodes(self):
         """Collect episodes using MCTS."""
         self.model.eval()  # Set the model to evaluation mode.
         self.load_model()
+
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
                 print(f"Collecting episode {i}...")
-                state, _ = self.env.reset()
-                self._instantiate_tree_from_root(state)
-                while 1:
-                    mcts_policy, mcts_value = self.mcts()
-                    action = self.np_generator.choice(self.num_actions, p=mcts_policy)
-                    next_state, reward, terminated, truncated, info = self.env.step(action)
-
-                    transition = Transition(state, reward, mcts_value, mcts_policy, terminated, truncated)
-                    self.buffer.add(transition)
-
-                    if terminated or truncated:
-                        break
-
-                    state = next_state
-
-                    if self.reset_tree:  # Update the tree.
-                        self._instantiate_tree_from_root(state)
-                    else:
-                        self.tree.advance(action)
-
-                discounted_reward = info['episode']['r']
-                print(f"Episode {i} discounted reward: {discounted_reward}")
+                episode_transitions, total_return = self._collect_episode(search=True)
+                self.buffer.add(episode_transitions)
+                print(f"Episode {i} discounted reward: {total_return}")
 
         self.buffer.save_to_tensor_dataset(self.curr_chkpt)
 
-    def eval(self) -> Tuple[np.ndarray, np.ndarray]:
+    def eval(self) -> tuple[np.ndarray, np.ndarray]:
         """Evaluate the agent."""
         self.model.eval()  # Set the model to evaluation mode.
-        rewards = []
+        total_returns = []
 
         with torch.no_grad():
             for i in range(1, self.eval_episodes + 1):
                 print(f'Evaluating episode {i}...')
-                state, _ = self.env.reset()
-                self._instantiate_tree_from_root(state)
-                while 1:
-                    if self.eval_search:
-                        policy, _ = self.mcts()
-                    else:
-                        policy_logprobs = self.model.get_policy(torch.tensor(state, dtype=torch.float32))
-                        policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
+                episode_transitions, total_return = self._collect_episode(search=True)
+                total_returns.append(total_return)
 
-                    action = self.np_generator.choice(self.num_actions, p=policy)
-                    next_state, reward, terminated, truncated, info = self.env.step(action)
-                    if truncated or terminated:
-                        break
-
-                    state = next_state
-
-                    if self.eval_search and not self.reset_tree:  # Update the tree.
-                        self.tree.advance(action)
-                    else:
-                        self._instantiate_tree_from_root(state)
-
-                rewards.append(info['episode']['r'])
-
-        rewards = np.array(rewards)
-        expected_utility = self.u_func.from_returns(rewards)
-        norm_expected_utility = self.u_func.from_returns(rewards, normalise=True)
+        total_returns = np.array(total_returns)
+        expected_utility = self.u_func.from_returns(total_returns)
+        norm_expected_utility = self.u_func.from_returns(total_returns, normalise=True)
 
         if self.log:
             wandb.log({

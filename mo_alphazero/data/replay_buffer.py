@@ -4,20 +4,21 @@ import torch
 import numpy as np
 
 from torch.utils.data import TensorDataset, ConcatDataset
-from mo_alphazero.custom_types import Transition, Sample
+from mo_alphazero.custom_types import Sample, Episode
 
 
 class ReplayBuffer:
     """Generic replay buffer."""
 
-    def __init__(self,
-                 num_objectives: int = 2,
-                 gamma: float = 1.0,
-                 keep_iters: int = 1,
-                 real_frac: float = 0.5,  # The fraction of observed value vs. mcts value to use for training.
-                 real_frac_decay: float = 1.0,  # The decay factor for the real fraction.
-                 buffer_dir: str = 'replay_buffers'
-                 ):
+    def __init__(
+            self,
+            num_objectives: int = 2,
+            gamma: float = 1.0,
+            keep_iters: int = 1,
+            real_frac: float = 0.5,  # The fraction of observed value vs. mcts value to use for training.
+            real_frac_decay: float = 1.0,  # The decay factor for the real fraction.
+            buffer_dir: str = 'replay_buffers'
+    ):
         """Initialize the replay buffer."""
         self.num_objectives = num_objectives
         self.gamma = gamma
@@ -27,23 +28,20 @@ class ReplayBuffer:
         self.buffer_dir = buffer_dir
 
         self.buffer = []
-        self.partial_traj = []
 
-    def add(self, transition: Transition):
-        """Add a new transition to the buffer."""
-        self.partial_traj.append(transition)
-
-        if transition.terminated or transition.truncated:
-            self._add_partial_to_buffer()
-
-    def _add_partial_to_buffer(self):
+    def add(self, episode: Episode):
         """Add a completed trajectory to the buffer with its total reward."""
         total_reward = np.zeros(self.num_objectives)
-        for transition in reversed(self.partial_traj):
+        for transition in reversed(episode):
             total_reward = transition.reward + self.gamma * total_reward
-            value = self.real_frac * total_reward + (1 - self.real_frac) * transition.mcts_value
-            self.buffer.append(Sample(state=transition.state, value=value, policy=transition.policy))
-        self.partial_traj = []
+            value = self.real_frac * total_reward + (1 - self.real_frac) * transition.value
+            sample = Sample(
+                state=transition.state,
+                accrued_reward=transition.accrued_reward,
+                value=value,
+                policy=transition.policy
+            )
+            self.buffer.append(sample)
         self.real_frac *= self.real_frac_decay
 
     def to_tensor_dataset(self) -> TensorDataset:

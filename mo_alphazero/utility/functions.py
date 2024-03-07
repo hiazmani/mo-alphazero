@@ -1,9 +1,9 @@
 import torch
 import numpy as np
-from typing import Callable, List, Tuple
+from typing import Callable
 
 
-def make_dot_product(coefficients: List[float]) -> Tuple[Callable, Callable]:
+def make_dot_product(coefficients: list[float]) -> tuple[Callable, Callable]:
     """Make a dot product utility function."""
     np_coefficients = np.array(coefficients, dtype=np.float32)
     torch_coefficients = torch.tensor(coefficients, dtype=torch.float32)

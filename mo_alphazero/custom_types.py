@@ -13,6 +13,7 @@ Policy: TypeAlias = np.ndarray
 class Sample:
     """A sample from the replay buffer."""
     state: State
+    accrued_reward: Vector
     value: Vector
     policy: Policy
 
@@ -21,8 +22,12 @@ class Sample:
 class Transition:
     """A transition from the environment."""
     state: State
+    accrued_reward: Vector
     reward: Vector
-    mcts_value: Vector
+    value: Vector
     policy: Policy
     terminated: bool
     truncated: bool
+
+
+Episode = list[Transition]

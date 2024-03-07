@@ -2,7 +2,7 @@ import torch
 import numpy as np
 import torch.nn as nn
 
-from typing import Tuple, Sequence
+from typing import Sequence
 
 
 def mlp_block(hidden_dims: Sequence[int]) -> nn.Sequential:
@@ -46,15 +46,25 @@ class Network(nn.Module):
 
         self.apply(init_weights)
 
-    def get_policy(self, state: torch.Tensor) -> torch.Tensor:
+    @staticmethod
+    def _preprocess_state(state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
+        """Preprocess the state by concatenating the accrued reward."""
+        return torch.cat([state, accrued_reward], dim=-1)
+
+    def get_policy(self, state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
         """Get the policy from a state."""
-        return self.policy_head(self.shared_layers(state))
+        x = self._preprocess_state(state, accrued_reward)
+        x = self.shared_layers(x)
+        return self.policy_head(x)
 
-    def get_value(self, state: torch.Tensor) -> torch.Tensor:
+    def get_value(self, state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
         """Get the value from a state."""
-        return self.value_head(self.shared_layers(state))
+        x = self._preprocess_state(state, accrued_reward)
+        x = self.shared_layers(x)
+        return self.value_head(x)
 
-    def forward(self, state: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, state: torch.Tensor, accrued_reward: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Get the policy and value from a state."""
-        shared_out = self.shared_layers(state)
-        return self.policy_head(shared_out), self.value_head(shared_out)
+        x = self._preprocess_state(state, accrued_reward)
+        x = self.shared_layers(state)
+        return self.policy_head(x), self.value_head(x)

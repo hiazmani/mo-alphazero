@@ -80,12 +80,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Run an experiment.')
     parser.add_argument('--config',
                         type=str,
-                        default='config/dst.yaml',
+                        default='configs/training/dst.yaml',
                         help='The config file for the experiment.')
     parser.add_argument('--override-config',
                         nargs="+",
                         type=str,
-                        default=None,
+                        default=['experiment.num_workers=1', 'wandb.log=false'],
                         help='Override parameters from the config file.')
     args = parser.parse_args()
 

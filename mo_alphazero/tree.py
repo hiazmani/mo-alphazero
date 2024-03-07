@@ -1,7 +1,7 @@
 from __future__ import annotations
 import torch
 import numpy as np
-from typing import Dict
+from typing import Dict, Optional
 from mo_alphazero.custom_types import Action, Vector, Policy
 
 
@@ -11,20 +11,25 @@ class Node:
     def __init__(self,
                  parent_action: Action,
                  state_emb: torch.Tensor,
+                 accrued_reward: Vector,
                  value: Vector,
                  children_prior_logits: np.ndarray,
                  valid_actions: np.ndarray,
-                 parent: Node | None,
-                 num_objectives: int = 2):
+                 parent: Optional[Node] = None,
+                 num_objectives: int = 2,
+                 gamma: float = 1.0):
         """Initialize a node."""
         # Set node attributes.
         self.parent_action = parent_action
         self.state_emb = state_emb
+        self.accrued_reward = accrued_reward
         self.value = value
         self.children_prior_logits = children_prior_logits
         self.valid_actions = valid_actions
         self.parent = parent
         self.num_objectives = num_objectives
+        self.depth = 0 if parent is None else parent.depth + 1
+        self.gamma = gamma
 
         # Set node properties.
         self.num_children = len(valid_actions)
@@ -51,19 +56,22 @@ class Node:
                children_prior_logits: np.ndarray,
                valid_actions: np.ndarray) -> Node:
         """Add a child to the node."""
+        child_accrued_reward = self.accrued_reward + reward * (self.gamma ** self.depth)
         self.children[action] = Node(parent_action=action,
                                      state_emb=next_state_emb,
+                                     accrued_reward=child_accrued_reward,
                                      value=value,
                                      children_prior_logits=children_prior_logits,
                                      valid_actions=valid_actions,
                                      parent=self,
-                                     num_objectives=self.num_objectives)
+                                     num_objectives=self.num_objectives,
+                                     gamma=self.gamma)
         self.children_rewards[action] = reward
         return self.children[action]
 
-    def compute_q_values(self, gamma: float) -> np.ndarray:
+    def compute_q_values(self) -> np.ndarray:
         """Compute the Q-values of the node."""
-        return self.children_rewards + gamma * self.children_values
+        return self.children_rewards + self.gamma * self.children_values
 
 
 class Tree:
@@ -72,22 +80,28 @@ class Tree:
     A search tree is composed of nodes which are connected by edges that represent "reachability" between states.
     """
 
-    def __init__(self,
-                 num_objectives: int,
-                 temp: float,
-                 root_state_emb: torch.Tensor,
-                 root_value: Vector,
-                 root_children_prior_logits: np.ndarray,
-                 root_valid_actions: np.ndarray):
+    def __init__(
+            self,
+            root_state_emb: torch.Tensor,
+            root_accrued_reward: Vector,
+            root_value: Vector,
+            root_children_prior_logits: np.ndarray,
+            root_valid_actions: np.ndarray,
+            gamma: float,
+            num_objectives: int,
+            temp: float,
+    ):
         """Initialize a search tree."""
         self.temp = temp
         self.root = Node(parent_action=-1,
                          state_emb=root_state_emb,
+                         accrued_reward=root_accrued_reward,
                          value=root_value,
                          children_prior_logits=root_children_prior_logits,
                          valid_actions=root_valid_actions,
                          parent=None,
-                         num_objectives=num_objectives)
+                         num_objectives=num_objectives,
+                         gamma=gamma)
 
     def __repr__(self) -> str:
         return f"Tree(depth={self.tree_depth()})"
@@ -103,7 +117,7 @@ class Tree:
         """Return the depth of the tree by recursively traversing the tree."""
         return self._tree_depth(self.root)
 
-    def advance(self, action: Action) -> Node:
+    def advance(self, action: Action) -> Node:  # TODO: Update accrued reward.
         """Advance the tree by one step."""
         if action in self.root.children:
             self.root = self.root.children[action]
