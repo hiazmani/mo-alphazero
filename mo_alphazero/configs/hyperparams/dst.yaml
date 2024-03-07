@@ -26,9 +26,9 @@ mo_az:
   puct_coef: 3.0
   temp: 1.0
   reset_tree: true
-  shared_hidden_dims: [128, 128]
-  policy_hidden_dims: [128,]
-  value_hidden_dims: [128,]
+  shared_hidden_dims: [ 128, 128 ]
+  policy_hidden_dims: [ 128, ]
+  value_hidden_dims: [ 128, ]
   batch_size: 32
   epochs: 2
   lr: 0.0001
@@ -41,7 +41,7 @@ mo_az:
   checkpoint_dir: checkpoints
   buffer_dir: replay_buffers
 
-  hyperparams:
-    dirichlet_weight: [ 0.5, 1.0, 1.5, 2.0, 2.5 ]
-    puct_coef: [ 1.0, 2.0, 3.0, 4.0, 5.0 ]
-    lr: [ 0.0001, 0.0003, 0.0005, 0.0007, 0.0009 ]
+  hyperparameters:
+    dirichlet_weight: [ 2.0, 2.5, 3.0 ]
+    puct_coef: [ 1.0, 2.0, 3.0 ]
+    lr: [ 0.0001, 0.0003, 0.0005 ]
