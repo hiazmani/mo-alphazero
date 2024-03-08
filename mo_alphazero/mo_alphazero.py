@@ -124,7 +124,6 @@ class MOAlphaZero:
         self.tree = None
 
         self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr)  # Setup model optimiser.
-        self.global_step = 0  # Global step counter.
 
     def config(self) -> dict:
         """Get the config of the algorithm."""
@@ -168,12 +167,13 @@ class MOAlphaZero:
     def setup_wandb(self):
         """Setup wandb."""
         if self.log:
-            wandb.init(project=self.wandb_project_name,
-                       entity=self.wandb_entity,
-                       config=self.config(),
-                       name=self.name,
-                       mode=self.wandb_mode,
-                       )
+            wandb.init(
+                project=self.wandb_project_name,
+                entity=self.wandb_entity,
+                config=self.config(),
+                name=self.name,
+                mode=self.wandb_mode,
+            )
 
     def create_dataloader(self) -> DataLoader:
         """Create a dataloader from the replay buffer."""
@@ -321,7 +321,14 @@ class MOAlphaZero:
             temp=self.temp,
         )
 
-    def mcts(self) -> tuple[Policy, Vector]:
+    def prior_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+        tensor_state = torch.tensor(state, dtype=torch.float32)
+        tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
+        policy_logprobs, value = self.model(tensor_state, tensor_ar)
+        policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
+        return policy, value.to("cpu").detach().numpy()
+
+    def mcts_policy(self) -> tuple[Policy, Vector]:
         """Perform Monte Carlo Tree Search to get the policy."""
         for rollout in range(self.num_rollouts):
             self.mcts_env = deepcopy(self.env)
@@ -345,12 +352,9 @@ class MOAlphaZero:
 
         while 1:
             if search:
-                policy, value = self.mcts()
+                policy, value = self.mcts_policy()
             else:
-                tensor_state = torch.tensor(state, dtype=torch.float32)
-                tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
-                policy_logprobs, value = self.model(tensor_state, tensor_ar)
-                policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
+                policy, value = self.prior_policy(state, accrued_reward)
 
             action = self.np_generator.choice(self.num_actions, p=policy)
             next_state, reward, terminated, truncated, info = self.env.step(action)
@@ -420,9 +424,13 @@ class MOAlphaZero:
     def save_model(self):
         """Save the model to a file."""
         path = os.path.join(self.checkpoint_dir, f'chkpt_{self.curr_chkpt}.pt')
-        torch.save(self.model.state_dict(), path)
+        chkpt = {
+            'model': self.model.state_dict(),
+            'optimizer': self.optimizer.state_dict(),
+        }
+        torch.save(chkpt, path)
 
-    def load_model(self, chkpt: int = None):
+    def load_model(self, chkpt: Optional[int] = None):
         """Load the model from a file."""
         checkpoints = []
         for f_name in os.listdir(self.checkpoint_dir):
@@ -431,23 +439,32 @@ class MOAlphaZero:
                 checkpoints.append((f_name, checkpoint_id))
 
         if not checkpoints:
+            print('Initialising model from scratch.')
             return
 
-        chckpts = sorted(checkpoints, key=lambda x: x[1])
-        last_chkpt_f, last_chkpt = chckpts[-1]
+        chkpts = sorted(checkpoints, key=lambda x: x[1])
+        last_chkpt_f, last_chkpt = chkpts[-1]
 
         if chkpt is None:
             if last_chkpt > self.curr_chkpt:
-                print(f'Loading model from {last_chkpt_f}')
-                self.curr_chkpt = last_chkpt  # Update the current checkpoint.
-                self.model.load_state_dict(torch.load(os.path.join(self.checkpoint_dir, last_chkpt_f)))
+                chkpt_f = os.path.join(self.checkpoint_dir, last_chkpt_f)
             else:
                 print('No newer model available.')
+                return
         else:
-            for f_name, chkpt_id in chckpts:
+            chkpt_exists = False
+            for f_name, chkpt_id in chkpts:
                 if chkpt_id == chkpt:
-                    print(f'Loading model from {f_name}')
-                    self.curr_chkpt = last_chkpt  # Update the current checkpoint.
-                    self.model.load_state_dict(torch.load(os.path.join(self.checkpoint_dir, f_name)))
+                    chkpt_f = os.path.join(self.checkpoint_dir, f_name)
+                    chkpt_exists = True
                     break
-            print(f'Checkpoint {chkpt} not found.')
+            if not chkpt_exists:
+                print(f'Checkpoint {chkpt} does not exist.')
+                return
+
+        # Load model and optimizer state
+        print(f'Loading model from {chkpt_f}')
+        self.curr_chkpt = last_chkpt  # Update the current checkpoint.
+        chkpt = torch.load(chkpt_f)
+        self.model.load_state_dict(chkpt['model'])
+        self.optimizer.load_state_dict(chkpt['optimizer'])
