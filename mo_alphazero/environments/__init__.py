@@ -42,6 +42,7 @@ def min_max_vec(env_id: str) -> tuple[np.ndarray, np.ndarray]:
 
 def setup_env(env_id: str, gamma: float = 1.0, env_args: Optional[dict] = None) -> tuple[gym.Env, int]:
     """Setup the environment."""
+    env_args = env_args or {}
     env = mo_gym.make(env_id, **env_args)
     if env_id == 'deep-sea-treasure-concave-v0' or env_id == 'fishwood-v0':
         env = OneHotObservations(env)
