@@ -1,6 +1,6 @@
 experiment:
   num_workers: 20
-  num_train_iters: 100
+  num_train_iters: 50
 
 wandb:
   log: true
@@ -16,7 +16,7 @@ utility_function:
   u_name: dp_0.99_0.01
 
 mo_az:
-  num_episodes: 10
+  num_episodes: 100
   keep_iters: 5
   real_frac: 0.5
   real_frac_decay: 1.0
@@ -29,9 +29,10 @@ mo_az:
   shared_hidden_dims: [128, 128]
   policy_hidden_dims: [128,]
   value_hidden_dims: [128,]
-  batch_size: 32
+  batch_size: 64
   epochs: 2
   lr: 0.0001
+  grad_clip: 1.0
   v_coef: 0.5
   e_coef: 0.0
   eval_episodes: 30

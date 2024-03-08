@@ -24,7 +24,7 @@ def setup_agent(config: DictConfig, uid: str) -> MOAlphaZero:
     np.random.seed(config.mo_az.seed)
     random.seed(config.mo_az.seed)
 
-    env, num_objectives = setup_env(config.environment.env_id, config.environment.gamma)
+    env, num_objectives = setup_env(config.environment.env_id, config.environment.gamma, config.environment.args)
     min_vec, max_vec = min_max_vec(config.environment.env_id)
     u_func = make_u(config.utility_function.u_name, min_vec, max_vec)
     name = setup_run_name(config)

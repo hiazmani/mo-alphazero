@@ -36,7 +36,10 @@ class OneHotObservations(gym.Wrapper):
             ndarray: The one-hot encoded observation.
         """
         one_hot_obs = np.zeros(self.num_states, dtype=int)
-        one_hot_obs[np.ravel_multi_index(obs, self.env_shape)] = 1
+        if isinstance(self.env.observation_space, gym.spaces.Discrete):
+            one_hot_obs[obs] = 1
+        else:
+            one_hot_obs[np.ravel_multi_index(obs, self.env_shape)] = 1
         return one_hot_obs
 
     def step(self, action):

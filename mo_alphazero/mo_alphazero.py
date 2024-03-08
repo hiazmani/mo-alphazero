@@ -3,6 +3,7 @@ import wandb
 import os
 import gymnasium as gym
 import numpy as np
+import torch.nn as nn
 import torch.nn.functional as F
 
 from copy import deepcopy
@@ -40,6 +41,7 @@ class MOAlphaZero:
                  batch_size: int = 32,
                  epochs: int = 2,
                  lr: float = 0.0001,
+                 grad_clip: float = 1.0,
                  v_coef: float = 0.5,
                  e_coef: float = 0.0,
                  eval_episodes: int = 5,
@@ -72,6 +74,7 @@ class MOAlphaZero:
         self.batch_size = batch_size
         self.epochs = epochs
         self.lr = lr
+        self.grad_clip = grad_clip
         self.v_coef = v_coef
         self.e_coef = e_coef
         self.eval_episodes = eval_episodes
@@ -147,6 +150,7 @@ class MOAlphaZero:
             'batch_size': self.batch_size,
             'epochs': self.epochs,
             'lr': self.lr,
+            'grad_clip': self.grad_clip,
             'v_coef': self.v_coef,
             'e_coef': self.e_coef,
             'eval_episodes': self.eval_episodes,
@@ -202,6 +206,7 @@ class MOAlphaZero:
                 loss = policy_loss + self.v_coef * value_loss + self.e_coef * entropy_loss
                 self.optimizer.zero_grad()
                 loss.backward()
+                nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip)
                 self.optimizer.step()
 
                 log_dict["policy_loss"] += policy_loss.item()
@@ -355,7 +360,6 @@ class MOAlphaZero:
                 policy, value = self.mcts_policy()
             else:
                 policy, value = self.prior_policy(state, accrued_reward)
-
             action = self.np_generator.choice(self.num_actions, p=policy)
             next_state, reward, terminated, truncated, info = self.env.step(action)
             reward = np.array(reward)
@@ -399,7 +403,7 @@ class MOAlphaZero:
 
         self.buffer.save_to_tensor_dataset(self.curr_chkpt)
 
-    def eval(self) -> tuple[np.ndarray, np.ndarray]:
+    def eval(self, search: bool = False) -> tuple[np.ndarray, np.ndarray]:
         """Evaluate the agent."""
         self.model.eval()  # Set the model to evaluation mode.
         total_returns = []
@@ -407,7 +411,7 @@ class MOAlphaZero:
         with torch.no_grad():
             for i in range(1, self.eval_episodes + 1):
                 print(f'Evaluating episode {i}...')
-                episode_transitions, total_return = self._collect_episode(search=True)
+                episode_transitions, total_return = self._collect_episode(search=search)
                 total_returns.append(total_return)
 
         total_returns = np.array(total_returns)
