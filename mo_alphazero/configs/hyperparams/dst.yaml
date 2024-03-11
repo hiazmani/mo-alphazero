@@ -1,6 +1,6 @@
 experiment:
   num_workers: 10
-  num_train_iters: 50
+  num_train_iters: 100
 
 wandb:
   log: true
@@ -24,19 +24,16 @@ utility_function:
   u_name: dp_0.99_0.01
 
 mo_az:
-  num_episodes: 100
+  num_episodes: 50
   keep_iters: 5
   real_frac: 0.5
   real_frac_decay: 1.0
-  num_rollouts: 1000
+  num_rollouts: 500
   add_dirichlet_noise: true
-  dirichlet_weight: 2.5
-  puct_coef: 3.0
   temp: 1.0
   reset_tree: true
   batch_size: 64
   epochs: 2
-  lr: 0.0001
   grad_clip: 1.0
   v_coef: 0.5
   e_coef: 0.0
@@ -47,6 +44,6 @@ mo_az:
   checkpoint_dir: checkpoints
   buffer_dir: replay_buffers
   hyperparameters:
-    dirichlet_weight: [ 2.0, 2.5, 3.0 ]
-    puct_coef: [ 1.0, 2.0, 3.0 ]
-    lr: [ 0.0001, 0.0003, 0.0005 ]
+    dirichlet_weight: [ 0.5, 1.0, 2.5 ]  # 10 / num_actions
+    puct_coef: [ 0.1, 0.3, 0.5 ]
+    lr: [ 0.001, 0.0001, 0.0003 ]

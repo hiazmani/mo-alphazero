@@ -16,8 +16,8 @@ environment:
 network:
   network_type: evvn
   shared_hidden_dims: [ 128, 128 ]
-  policy_hidden_dims: [ 128, ]
-  value_hidden_dims: [ 128, ]
+  policy_hidden_dims: [ 128, 64 ]
+  value_hidden_dims: [ 128, 64 ]
   activation: relu
 
 utility_function:
@@ -28,7 +28,7 @@ mo_az:
   keep_iters: 5
   real_frac: 0.5
   real_frac_decay: 1.0
-  num_rollouts: 1000
+  num_rollouts: 500
   add_dirichlet_noise: true
   dirichlet_weight: 2.5
   puct_coef: 3.0
