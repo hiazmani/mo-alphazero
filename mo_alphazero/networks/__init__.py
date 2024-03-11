@@ -24,7 +24,7 @@ def setup_network(obs_dim: int, num_objectives: int, num_actions: int, config: D
     """
     activation_fn = get_activation_fn(config.activation)
 
-    if config.network == 'evvn':
+    if config.network_type == 'evvn':
         network = EVVN(obs_dim,
                        num_objectives,
                        num_actions,
