@@ -23,11 +23,15 @@ def setup_network(obs_dim: int, num_objectives: int, num_actions: int, config: D
         nn.Module: The network.
     """
     activation_fn = get_activation_fn(config.activation)
-    network = EVVN(obs_dim,
-                   num_objectives,
-                   num_actions,
-                   shared_hidden_dims=config.shared_hidden_dims,
-                   policy_hidden_dims=config.policy_hidden_dims,
-                   value_hidden_dims=config.value_hidden_dims,
-                   activation_fn=activation_fn)
+
+    if config.network == 'evvn':
+        network = EVVN(obs_dim,
+                       num_objectives,
+                       num_actions,
+                       shared_hidden_dims=config.shared_hidden_dims,
+                       policy_hidden_dims=config.policy_hidden_dims,
+                       value_hidden_dims=config.value_hidden_dims,
+                       activation_fn=activation_fn)
+    else:
+        raise ValueError(f"Network {config.network} not supported.")
     return network
