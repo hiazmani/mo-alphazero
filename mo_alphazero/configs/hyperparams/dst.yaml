@@ -16,8 +16,8 @@ environment:
 network:
   network_type: evvn
   shared_hidden_dims: [ 128, 128 ]
-  policy_hidden_dims: [ 128, ]
-  value_hidden_dims: [ 128, ]
+  policy_hidden_dims: [ 128, 64 ]
+  value_hidden_dims: [ 128, 64 ]
   activation: relu
 
 utility_function:
@@ -33,7 +33,8 @@ mo_az:
   temp: 1.0
   reset_tree: true
   batch_size: 64
-  epochs: 2
+  epochs: 5
+  l2_reg: 1e-4
   grad_clip: 1.0
   v_coef: 0.5
   e_coef: 0.0

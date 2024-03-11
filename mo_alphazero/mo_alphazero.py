@@ -243,7 +243,7 @@ class MOAlphaZero:
 
         self.curr_chkpt += 1
         self.save_model()
-        eu, neu = self.eval()
+        eu, neu = self.eval(search=self.eval_search)
         print(f'Model {self.curr_chkpt} - Expected Utility: {eu} - Normalised Expected Utility: {neu}')
 
     def prior_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
@@ -274,6 +274,7 @@ class MOAlphaZero:
         return normalized
 
     def _calc_q_utilities(self, current_node: Node, normalise: bool = False) -> np.ndarray:
+        """Compute the Q utilities of the node."""
         q_values = current_node.compute_q_values()
         q_utilities = self.u_func(q_values, normalise=normalise)
         return q_utilities
