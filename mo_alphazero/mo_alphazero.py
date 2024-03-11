@@ -7,7 +7,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from copy import deepcopy
-from typing import Optional, Sequence
+from typing import Optional
 from torch.utils.data import DataLoader
 from omegaconf import DictConfig, OmegaConf
 
@@ -32,6 +32,7 @@ class MOAlphaZero:
                  real_frac: float = 0.5,
                  real_frac_decay: float = 1.0,
                  num_rollouts: int = 1000,
+                 q_transform: str = "muzero",
                  add_dirichlet_noise: bool = True,
                  dirichlet_weight: float = 2.5,
                  puct_coef: float = 3.0,
@@ -40,6 +41,7 @@ class MOAlphaZero:
                  batch_size: int = 32,
                  epochs: int = 2,
                  lr: float = 0.0001,
+                 l2_reg: float = 1e-4,
                  grad_clip: float = 1.0,
                  v_coef: float = 0.5,
                  e_coef: float = 0.0,
@@ -63,6 +65,7 @@ class MOAlphaZero:
         self.u_func = u_func
         self.num_episodes = num_episodes
         self.num_rollouts = num_rollouts
+        self.q_transform = q_transform
         self.add_dirichlet_noise = add_dirichlet_noise
         self.dirichlet_weight = dirichlet_weight
         self.puct_coef = puct_coef
@@ -71,6 +74,7 @@ class MOAlphaZero:
         self.batch_size = batch_size
         self.epochs = epochs
         self.lr = lr
+        self.l2_reg = l2_reg
         self.grad_clip = grad_clip
         self.v_coef = v_coef
         self.e_coef = e_coef
@@ -118,7 +122,16 @@ class MOAlphaZero:
                                    buffer_dir=self.buffer_dir)
         self.tree = None
 
-        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr)  # Setup model optimiser.
+        if self.q_transform == "identity":
+            self.calc_q_utilities = lambda x: self._calc_q_utilities(x, normalise=False)
+        elif self.q_transform == "normalised":
+            self.calc_q_utilities = lambda x: self._calc_q_utilities(x, normalise=True)
+        elif self.q_transform == "muzero":
+            self.calc_q_utilities = self._muzero_q_utilities
+        else:
+            raise ValueError(f"Unknown q_transform: {self.q_transform}")
+
+        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=l2_reg)
 
     def config(self) -> dict:
         """Get the config of the algorithm."""
@@ -132,6 +145,7 @@ class MOAlphaZero:
             'real_frac': self.real_frac,
             'real_frac_decay': self.real_frac_decay,
             'num_rollouts': self.num_rollouts,
+            'q_transform': self.q_transform,
             'add_dirichlet_noise': self.add_dirichlet_noise,
             'dirichlet_weight': self.dirichlet_weight,
             'puct_coef': self.puct_coef,
@@ -140,6 +154,7 @@ class MOAlphaZero:
             'batch_size': self.batch_size,
             'epochs': self.epochs,
             'lr': self.lr,
+            'l2_reg': self.l2_reg,
             'grad_clip': self.grad_clip,
             'v_coef': self.v_coef,
             'e_coef': self.e_coef,
@@ -169,7 +184,7 @@ class MOAlphaZero:
                 mode=self.wandb_mode,
             )
 
-    def create_dataloader(self) -> DataLoader:
+    def _create_dataloader(self) -> DataLoader:
         """Create a dataloader from the replay buffer."""
         dataset = self.buffer.load_tensor_dataset(self.curr_chkpt)
         dataloader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, generator=self.torch_generator)
@@ -178,7 +193,8 @@ class MOAlphaZero:
     def train(self):
         """Train the model from a dataset of MCTS trajectories."""
         self.model.train()  # Set the model to training mode.
-        dataloader = self.create_dataloader()  # Create a dataloader.
+        self.model.to(self.device)  # Move the model to the device.
+        dataloader = self._create_dataloader()  # Create a dataloader.
 
         for epoch in range(self.epochs):  # Do supervised learning epochs.
             log_dict = {
@@ -187,13 +203,23 @@ class MOAlphaZero:
                 "entropy_loss": 0,
                 "loss": 0,
             }
+            num_batches = len(dataloader)
             for states, accrued_rewards, policies, values in dataloader:
+                # Load data on the device.
+                states = states.to(self.device)
+                accrued_rewards = accrued_rewards.to(self.device)
+                policies = policies.to(self.device)
+                values = values.to(self.device)
+
+                # Compute loss
                 pred_log_policies, pred_values = self.model(states, accrued_rewards)
                 pred_policies = torch.exp(pred_log_policies)
                 policy_loss = -torch.mean(torch.sum(pred_log_policies * policies, dim=1))
                 value_loss = F.mse_loss(pred_values, values)
                 entropy_loss = torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
                 loss = policy_loss + self.v_coef * value_loss + self.e_coef * entropy_loss
+
+                # Perform update.
                 self.optimizer.zero_grad()
                 loss.backward()
                 nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip)
@@ -203,6 +229,8 @@ class MOAlphaZero:
                 log_dict["value_loss"] += value_loss.item()
                 log_dict["entropy_loss"] += entropy_loss.item()
                 log_dict["loss"] += loss.item()
+
+            log_dict = {k: v / num_batches for k, v in log_dict.items()}  # Average the losses over the minibatches.
 
             if self.log:
                 wandb.log(log_dict)
@@ -218,6 +246,14 @@ class MOAlphaZero:
         eu, neu = self.eval()
         print(f'Model {self.curr_chkpt} - Expected Utility: {eu} - Normalised Expected Utility: {neu}')
 
+    def prior_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+        """Compute the policy and value using the model."""
+        tensor_state = torch.tensor(state, dtype=torch.float32)
+        tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
+        policy_logprobs, value = self.model(tensor_state, tensor_ar)
+        policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
+        return policy, value.to("cpu").detach().numpy()
+
     def _bootstrap(self, reward: Vector, next_state: State, next_accrued_reward: Vector) -> Vector:
         """Bootstrap the value prediction when the episode is truncated."""
         tensor_state = torch.tensor(next_state, dtype=torch.float32)
@@ -225,13 +261,29 @@ class MOAlphaZero:
         value_pred = self.model.get_value(tensor_state, tensor_nar).to("cpu").detach().numpy()
         return reward + self.gamma * value_pred
 
+    def _muzero_q_utilities(self, current_node: Node) -> np.ndarray:
+        """Compute the Q-values using the Muzero transformation. This mimics the implementation in MCTX."""
+        visit_counts = current_node.children_visits
+        q_utilities = self._calc_q_utilities(current_node, normalise=False)
+        node_utility = self.u_func(current_node.value, normalise=False)
+        safe_q_utilities = np.where(visit_counts > 0, q_utilities, node_utility)
+        min_value = np.minimum(node_utility, np.min(safe_q_utilities))
+        max_value = np.maximum(node_utility, np.max(safe_q_utilities))
+        completed_by_min = np.where(visit_counts > 0, q_utilities, min_value)
+        normalized = (completed_by_min - min_value) / np.maximum(max_value - min_value, 1e-8)
+        return normalized
+
+    def _calc_q_utilities(self, current_node: Node, normalise: bool = False) -> np.ndarray:
+        q_values = current_node.compute_q_values()
+        q_utilities = self.u_func(q_values, normalise=normalise)
+        return q_utilities
+
     def _puct_action_selection(self, current_node: Node) -> Action:
         """Compute the action according to the PUCT action selection mechanism."""
-        q_values = current_node.compute_q_values()
         prior_probs = np.exp(current_node.children_prior_logits)
         prior_probs = prior_probs / np.sum(prior_probs)
         visits = current_node.children_visits
-        q_utilities = self.u_func(q_values, normalise=True)
+        q_utilities = self.calc_q_utilities(current_node)
         values = q_utilities + self.puct_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
         return np.argmax(values)
 
@@ -279,7 +331,7 @@ class MOAlphaZero:
         return current_node
 
     def _backup(self, current_node: Node):
-        """Perform the backup step of AlphaZero."""
+        """Perform the backup step of AlphaZero. This mimics the backup as implemented in MCTX."""
         total_ret = np.zeros(self.num_objectives)
         while current_node.parent is not None:
             parent_node = current_node.parent  # Parent node.
@@ -316,13 +368,6 @@ class MOAlphaZero:
             temp=self.temp,
         )
 
-    def prior_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
-        tensor_state = torch.tensor(state, dtype=torch.float32)
-        tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
-        policy_logprobs, value = self.model(tensor_state, tensor_ar)
-        policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
-        return policy, value.to("cpu").detach().numpy()
-
     def mcts_policy(self) -> tuple[Policy, Vector]:
         """Perform Monte Carlo Tree Search to get the policy."""
         for rollout in range(self.num_rollouts):
@@ -340,7 +385,7 @@ class MOAlphaZero:
         accrued_reward = np.zeros(self.num_objectives)
         return state, accrued_reward, 0
 
-    def _collect_episode(self, search: bool = True) -> tuple[Episode, Vector]:
+    def _collect_episode(self, search: bool = True) -> tuple[Episode, State, Vector]:
         transitions = []
         state, accrued_reward, timestep = self._reset_env()
         self._instantiate_tree_from_root(state, accrued_reward)
@@ -377,7 +422,7 @@ class MOAlphaZero:
             else:
                 self.tree.advance(action)
 
-        return transitions, accrued_reward
+        return transitions, state, accrued_reward
 
     def collect_episodes(self):
         """Collect episodes using MCTS."""
@@ -387,7 +432,11 @@ class MOAlphaZero:
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
                 print(f"Collecting episode {i}...")
-                episode_transitions, total_return = self._collect_episode(search=True)
+                episode_transitions, last_state, total_return = self._collect_episode(search=True)
+                if episode_transitions[-1].truncated:
+                    episode_transitions[-1].value = self._bootstrap(episode_transitions[-1].reward,
+                                                                    last_state,
+                                                                    total_return)
                 self.buffer.add(episode_transitions)
                 print(f"Episode {i} discounted reward: {total_return}")
 
@@ -401,7 +450,7 @@ class MOAlphaZero:
         with torch.no_grad():
             for i in range(1, self.eval_episodes + 1):
                 print(f'Evaluating episode {i}...')
-                episode_transitions, total_return = self._collect_episode(search=search)
+                episode_transitions, last_state, total_return = self._collect_episode(search=search)
                 total_returns.append(total_return)
 
         total_returns = np.array(total_returns)
