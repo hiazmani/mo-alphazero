@@ -9,11 +9,12 @@ import torch.nn.functional as F
 from copy import deepcopy
 from typing import Optional, Sequence
 from torch.utils.data import DataLoader
+from omegaconf import DictConfig, OmegaConf
 
 from mo_alphazero.custom_types import State, Action, Vector, Policy, Transition, Episode
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.utility.utility_function import UtilityFunction
-from mo_alphazero.networks.network import Network
+from mo_alphazero.networks import setup_network
 from mo_alphazero.tree import Tree, Node
 
 
@@ -24,6 +25,7 @@ class MOAlphaZero:
                  env: gym.Env,
                  num_objectives: int,
                  gamma: float,
+                 network_config: DictConfig,
                  u_func: UtilityFunction,
                  num_episodes: int = 5,
                  keep_iters: int = 5,
@@ -35,9 +37,6 @@ class MOAlphaZero:
                  puct_coef: float = 3.0,
                  temp: float = 1.0,
                  reset_tree: bool = True,
-                 shared_hidden_dims: Sequence[int] = (64, 64),
-                 policy_hidden_dims: Sequence[int] = (64,),
-                 value_hidden_dims: Sequence[int] = (64,),
                  batch_size: int = 32,
                  epochs: int = 2,
                  lr: float = 0.0001,
@@ -60,6 +59,7 @@ class MOAlphaZero:
         self.env = env
         self.num_objectives = num_objectives
         self.gamma = gamma
+        self.network_config = network_config
         self.u_func = u_func
         self.num_episodes = num_episodes
         self.num_rollouts = num_rollouts
@@ -68,9 +68,6 @@ class MOAlphaZero:
         self.puct_coef = puct_coef
         self.temp = temp
         self.reset_tree = reset_tree
-        self.shared_hidden_dims = shared_hidden_dims
-        self.policy_hidden_dims = policy_hidden_dims
-        self.value_hidden_dims = value_hidden_dims
         self.batch_size = batch_size
         self.epochs = epochs
         self.lr = lr
@@ -101,12 +98,7 @@ class MOAlphaZero:
         # Setup model.
         os.makedirs(self.checkpoint_dir, exist_ok=True)
         self.curr_chkpt = 0
-        self.model = Network(self.obs_dim,
-                             self.num_objectives,
-                             self.num_actions,
-                             self.shared_hidden_dims,
-                             self.policy_hidden_dims,
-                             self.value_hidden_dims)
+        self.model = setup_network(self.obs_dim, self.num_objectives, self.num_actions, network_config)
 
         # Set the random number generators.
         self.np_generator = np.random.default_rng(self.seed)
@@ -131,6 +123,7 @@ class MOAlphaZero:
     def config(self) -> dict:
         """Get the config of the algorithm."""
         u_config = self.u_func.config()
+        net_config = OmegaConf.to_container(self.network_config, resolve=True)
         exp_config = {
             'num_objectives': self.num_objectives,
             'gamma': self.gamma,
@@ -144,9 +137,6 @@ class MOAlphaZero:
             'puct_coef': self.puct_coef,
             'temp': self.temp,
             'reset_tree': self.reset_tree,
-            'shared_hidden_dims': self.shared_hidden_dims,
-            'policy_hidden_dims': self.policy_hidden_dims,
-            'value_hidden_dims': self.value_hidden_dims,
             'batch_size': self.batch_size,
             'epochs': self.epochs,
             'lr': self.lr,
@@ -166,7 +156,7 @@ class MOAlphaZero:
             'name': self.name,
             'uid': self.uid,
         }
-        return {**exp_config, **u_config}
+        return {**exp_config, **u_config, **net_config}
 
     def setup_wandb(self):
         """Setup wandb."""

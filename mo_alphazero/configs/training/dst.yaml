@@ -13,6 +13,12 @@ environment:
   gamma: 1.0
   args: null
 
+network:
+  shared_hidden_dims: [ 128, 128 ]
+  policy_hidden_dims: [ 128, ]
+  value_hidden_dims: [ 128, ]
+  activation: relu
+
 utility_function:
   u_name: dp_0.99_0.01
 
@@ -27,9 +33,6 @@ mo_az:
   puct_coef: 3.0
   temp: 1.0
   reset_tree: true
-  shared_hidden_dims: [ 128, 128 ]
-  policy_hidden_dims: [ 128, ]
-  value_hidden_dims: [ 128, ]
   batch_size: 64
   epochs: 2
   lr: 0.0001

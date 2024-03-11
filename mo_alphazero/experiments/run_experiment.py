@@ -36,6 +36,7 @@ def setup_agent(config: DictConfig, uid: str) -> MOAlphaZero:
     agent = MOAlphaZero(env=env,
                         num_objectives=num_objectives,
                         gamma=config.environment.gamma,
+                        network_config=config.network,
                         u_func=u_func,
                         name=name,
                         uid=uid,
@@ -69,7 +70,7 @@ def run_multi_worker(config: DictConfig):
     with multiprocessing.Pool(processes=config.experiment.num_workers) as pool:
         for i in range(config.experiment.num_train_iters):
             pool.map(collector_worker, worker_inputs)
-            train_agent.train()
+            train_agent.train()  # TODO: Make continuous trainer.
 
 
 def run_experiment(config: DictConfig):

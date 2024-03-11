@@ -2,14 +2,14 @@ import torch
 import numpy as np
 import torch.nn as nn
 
-from typing import Sequence
+from typing import Sequence, Callable
 
 
-def mlp_block(hidden_dims: Sequence[int]) -> nn.Sequential:
+def mlp_block(hidden_dims: Sequence[int], activation_fn: Callable = nn.ReLU) -> nn.Sequential:
     """Create a block of fully connected layers with ReLU activations."""
     layers = []
     for hidden_in, hidden_out in zip(hidden_dims[:-1], hidden_dims[1:]):
-        layers.extend([nn.Linear(hidden_in, hidden_out), nn.ReLU()])
+        layers.extend([nn.Linear(hidden_in, hidden_out), activation_fn()])
     return nn.Sequential(*layers)
 
 
@@ -19,28 +19,29 @@ def init_weights(m: nn.Module, std: float = np.sqrt(2.), bias_const: float = 1e-
         torch.nn.init.constant_(m.bias, bias_const)
 
 
-class Network(nn.Module):
-    """A multi-objective AlphaZero network."""
+class EVVN(nn.Module):
+    """A multi-objective AlphaZero Extended Vector Value Network."""
 
     def __init__(self,
                  input_dim: int,
                  num_objectives: int,
                  num_actions: int,
-                 shared_hidden_dims: Sequence[int],
-                 policy_hidden_dims: Sequence[int],
-                 value_hidden_dims: Sequence[int],
+                 shared_hidden_dims: Sequence[int] = (64, 64),
+                 policy_hidden_dims: Sequence[int] = (64,),
+                 value_hidden_dims: Sequence[int] = (64,),
+                 activation_fn: Callable = nn.ReLU,
                  ):
-        super(Network, self).__init__()
-        self.shared_layers = mlp_block([input_dim,] + list(shared_hidden_dims))
+        super(EVVN, self).__init__()
+        self.shared_layers = mlp_block([input_dim, ] + list(shared_hidden_dims), activation_fn=activation_fn)
 
         self.policy_head = nn.Sequential(
-            mlp_block(policy_hidden_dims),
+            mlp_block(policy_hidden_dims, activation_fn=activation_fn),
             nn.Linear(policy_hidden_dims[-1], num_actions),
             nn.LogSoftmax(dim=-1)
         )
 
         self.value_head = nn.Sequential(
-            mlp_block(value_hidden_dims),
+            mlp_block(value_hidden_dims, activation_fn=activation_fn),
             nn.Linear(value_hidden_dims[-1], num_objectives)
         )
 

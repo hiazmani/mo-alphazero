@@ -15,6 +15,12 @@ environment:
     fishproba: 1.0
     woodproba: 1.0
 
+network:
+  shared_hidden_dims: [ 128, 128 ]
+  policy_hidden_dims: [ 128, ]
+  value_hidden_dims: [ 128, ]
+  activation: relu
+
 utility_function:
   u_name: dp_0.01_0.99
 
@@ -29,9 +35,6 @@ mo_az:
   puct_coef: 1.0
   temp: 1.0
   reset_tree: true
-  shared_hidden_dims: [128, 128]
-  policy_hidden_dims: [128,]
-  value_hidden_dims: [128,]
   batch_size: 32
   epochs: 2
   lr: 0.0001
