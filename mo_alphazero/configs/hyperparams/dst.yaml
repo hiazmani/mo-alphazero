@@ -33,7 +33,7 @@ mo_az:
   temp: 1.0
   reset_tree: true
   batch_size: 64
-  epochs: 5
+  epochs: 1
   l2_reg: 1e-4
   grad_clip: 1.0
   v_coef: 0.5
