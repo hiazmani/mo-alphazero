@@ -30,4 +30,12 @@ class Transition:
     truncated: bool
 
 
+@dataclass
+class RolloutResults:
+    num_samples: float
+    eu: float
+    neu: float
+
+
+TrainResults = dict[str, float]
 Episode = list[Transition]

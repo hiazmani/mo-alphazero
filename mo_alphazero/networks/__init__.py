@@ -16,8 +16,8 @@ def get_activation_fn(activation: str = 'relu') -> Callable:
         raise ValueError(f"Activation function {activation} not supported.")
 
 
-def setup_network(obs_dim: int, num_objectives: int, num_actions: int, config: DictConfig) -> nn.Module:
-    """Setup the network.
+def init_network(obs_dim: int, num_objectives: int, num_actions: int, config: DictConfig) -> nn.Module:
+    """Initialise the network.
 
     Returns:
         nn.Module: The network.

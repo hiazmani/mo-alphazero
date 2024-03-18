@@ -15,8 +15,6 @@ class UtilityFunction:
                  max_vec: Optional[Vector] = None,
                  u_func_b_np: Optional[Callable] = None,
                  u_func_b_torch: Optional[Callable] = None,
-                 u_func_bb_np: Optional[Callable] = None,
-                 u_func_bb_torch: Optional[Callable] = None,
                  u_name: str = 'utility function',
                  ):
         self.u_func_np = u_func_np
@@ -24,8 +22,6 @@ class UtilityFunction:
 
         self.u_func_b_np = u_func_b_np if u_func_b_np is not None else u_func_np
         self.u_func_b_torch = u_func_b_torch if u_func_b_torch is not None else u_func_torch
-        self.u_func_bb_np = u_func_bb_np if u_func_bb_np is not None else u_func_np
-        self.u_func_bb_torch = u_func_bb_torch if u_func_bb_torch is not None else u_func_torch
 
         assert min_vec is not None and max_vec is not None
         self.min_vec = min_vec
@@ -72,26 +68,12 @@ class UtilityFunction:
 
     def _array_from_returns(self, returns: np.ndarray) -> np.ndarray:
         """Calculate the expected utility from returns."""
-        if returns.ndim == 1:
-            utilities = self.u_func_np(returns)
-        elif returns.ndim == 2:
-            utilities = self.u_func_b_np(returns)
-        elif returns.ndim == 3:
-            utilities = self.u_func_bb_np(returns)
-        else:
-            raise NotImplementedError
+        utilities = self.u_func_b_np(returns)
         return np.mean(utilities, axis=-1)
 
     def _tensor_from_returns(self, returns: torch.Tensor) -> torch.Tensor:
         """Calculate the expected utility from returns."""
-        if returns.ndim == 1:
-            utilities = self.u_func_torch(returns)
-        elif returns.ndim == 2:
-            utilities = self.u_func_b_torch(returns)
-        elif returns.ndim == 3:
-            utilities = self.u_func_bb_torch(returns)
-        else:
-            raise NotImplementedError
+        utilities = self.u_func_b_torch(returns)
         return torch.mean(utilities, dim=-1)
 
     def from_returns(self,

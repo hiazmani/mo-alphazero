@@ -1,5 +1,6 @@
 experiment:
   num_workers: 20
+  chunk_size: 20
   num_train_iters: 100
 
 wandb:

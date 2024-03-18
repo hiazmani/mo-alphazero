@@ -1,63 +1,66 @@
 import torch
 import wandb
-import os
+import time
 import gymnasium as gym
 import numpy as np
 import torch.nn as nn
 import torch.nn.functional as F
 
 from copy import deepcopy
-from typing import Optional
+from typing import Optional, Sequence, Callable
 from torch.utils.data import DataLoader
 from omegaconf import DictConfig, OmegaConf
 
-from mo_alphazero.custom_types import State, Action, Vector, Policy, Transition, Episode
+from mo_alphazero.custom_types import State, Action, Vector, Policy, Transition, Episode, RolloutResults, TrainResults
+from mo_alphazero.experiments.checkpointer import Checkpointer
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.utility.utility_function import UtilityFunction
-from mo_alphazero.networks import setup_network
+from mo_alphazero.networks import init_network
 from mo_alphazero.tree import Tree, Node
 
 
 class MOAlphaZero:
     """A multi-objective AlphaZero agent that uses a distributional critic."""
 
-    def __init__(self,
-                 env: gym.Env,
-                 num_objectives: int,
-                 gamma: float,
-                 network_config: DictConfig,
-                 u_func: UtilityFunction,
-                 num_episodes: int = 5,
-                 keep_iters: int = 5,
-                 real_frac: float = 0.5,
-                 real_frac_decay: float = 1.0,
-                 num_rollouts: int = 1000,
-                 q_transform: str = "muzero",
-                 add_dirichlet_noise: bool = True,
-                 dirichlet_weight: float = 2.5,
-                 puct_coef: float = 3.0,
-                 temp: float = 1.0,
-                 reset_tree: bool = True,
-                 batch_size: int = 32,
-                 epochs: int = 2,
-                 lr: float = 0.0001,
-                 l2_reg: float = 1e-4,
-                 grad_clip: float = 1.0,
-                 v_coef: float = 0.5,
-                 e_coef: float = 0.0,
-                 eval_episodes: int = 5,
-                 eval_search: bool = False,
-                 device: str = "cpu",
-                 seed: int = 42,
-                 log: bool = False,
-                 checkpoint_dir: str = "checkpoints",
-                 buffer_dir: str = "replay_buffers",
-                 wandb_project_name: str = "MO-AlphaZero",
-                 wandb_entity: Optional[str] = None,
-                 wandb_mode: str = "online",
-                 name: str = 'MOAlphaZero',
-                 uid: Optional[str] = None,
-                 ):
+    def __init__(
+            self,
+            env: gym.Env,
+            num_objectives: int,
+            gamma: float,
+            network_config: DictConfig,
+            u_func: UtilityFunction,
+            num_episodes: int = 50,
+            keep_iters: int = 5,
+            real_frac: float = 0.5,
+            real_frac_decay: float = 1.0,
+            num_rollouts: int = 1000,
+            q_transform: str = "muzero",
+            add_dirichlet_noise: bool = True,
+            dirichlet_weight: float = 2.5,
+            puct_coef: float = 3.0,
+            temp: float = 1.0,
+            reset_tree: bool = True,
+            batch_size: int = 32,
+            epochs: int = 2,
+            lr: float = 0.0001,
+            l2_reg: float = 1e-4,
+            grad_clip: float = 1.0,
+            v_coef: float = 0.5,
+            e_coef: float = 0.0,
+            eval_episodes: int = 5,
+            eval_search: bool = False,
+            wait_limit_s: int = 3600,
+            device: str = "cpu",
+            seed: int = 42,
+            log: bool = False,
+            checkpoint_dir: str = "checkpoints",
+            buffer_dir: str = "replay_buffers",
+            wandb_project_name: str = "MO-AlphaZero",
+            wandb_entity: Optional[str] = None,
+            wandb_mode: str = "online",
+            exp_name: str = 'MOAlphaZero',
+            exp_id: Optional[str] = None,
+    ):
         self.env = env
         self.num_objectives = num_objectives
         self.gamma = gamma
@@ -80,58 +83,63 @@ class MOAlphaZero:
         self.e_coef = e_coef
         self.eval_episodes = eval_episodes
         self.eval_search = eval_search
+        self.wait_limit_s = wait_limit_s
         self.device = device
         self.seed = seed
         self.log = log
+        self.chkpt_dir = checkpoint_dir
+        self.buffer_dir = buffer_dir
         self.wandb_project_name = wandb_project_name
         self.wandb_entity = wandb_entity
         self.wandb_mode = wandb_mode
-        self.name = name
-        self.uid = uid if uid is not None else name
-
-        # Setup directories.
-        self.checkpoint_dir = os.path.join(checkpoint_dir, uid)
-        self.buffer_dir = os.path.join(buffer_dir, uid)
+        self.exp_name = exp_name
+        self.exp_id = exp_id if exp_id is not None else exp_name
 
         # Extract environment properties.
         self.obs_dim = env.observation_space.shape[0]
         assert isinstance(env.action_space, gym.spaces.Discrete)
         self.num_actions = env.action_space.n
-        self.mcts_env = None
 
-        # Setup model.
-        os.makedirs(self.checkpoint_dir, exist_ok=True)
-        self.curr_chkpt = 0
-        self.model = setup_network(self.obs_dim, self.num_objectives, self.num_actions, network_config)
+        # Setup model and optimizer.
+        self.model = init_network(self.obs_dim, self.num_objectives, self.num_actions, network_config)
+        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=l2_reg)
 
         # Set the random number generators.
         self.np_generator = np.random.default_rng(self.seed)
         self.torch_generator = torch.Generator(device=self.device)
         self.torch_generator.manual_seed(self.seed)
 
-        # Set the buffer and tree.
+        # Set the buffer and checkpointer.
         self.keep_iters = keep_iters
         self.real_frac = real_frac
         self.real_frac_decay = real_frac_decay
-        os.makedirs(self.buffer_dir, exist_ok=True)
-        self.buffer = ReplayBuffer(num_objectives=self.num_objectives,
+        self.buffer = ReplayBuffer(exp_id=exp_id,
+                                   num_objectives=self.num_objectives,
                                    gamma=self.gamma,
                                    keep_iters=self.keep_iters,
                                    real_frac=self.real_frac,
                                    real_frac_decay=self.real_frac_decay,
                                    buffer_dir=self.buffer_dir)
-        self.tree = None
+        self.checkpointer = Checkpointer(model=self.model,
+                                         optimizer=self.optimizer,
+                                         exp_id=exp_id,
+                                         checkpoint_dir=self.chkpt_dir)
 
+        # Initialise MCTS components.
+        self.tree = None
+        self.mcts_env = None
+        self.calc_q_utilities = self._init_q_transform()
+
+    def _init_q_transform(self) -> Callable[[Node], np.ndarray]:
+        """Initialise the Q-value transformation function."""
         if self.q_transform == "identity":
-            self.calc_q_utilities = lambda x: self._calc_q_utilities(x, normalise=False)
+            return lambda x: self._calc_q_utilities(x, normalise=False)
         elif self.q_transform == "normalised":
-            self.calc_q_utilities = lambda x: self._calc_q_utilities(x, normalise=True)
+            return lambda x: self._calc_q_utilities(x, normalise=True)
         elif self.q_transform == "muzero":
-            self.calc_q_utilities = self._muzero_q_utilities
+            return self._muzero_q_utilities
         else:
             raise ValueError(f"Unknown q_transform: {self.q_transform}")
-
-        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=l2_reg)
 
     def config(self) -> dict:
         """Get the config of the algorithm."""
@@ -160,41 +168,59 @@ class MOAlphaZero:
             'e_coef': self.e_coef,
             'eval_episodes': self.eval_episodes,
             'eval_search': self.eval_search,
+            'wait_limit_s': self.wait_limit_s,
             'device': self.device,
             'seed': self.seed,
             'log': self.log,
-            'checkpoint_dir': self.checkpoint_dir,
+            'checkpoint_dir': self.chkpt_dir,
             'buffer_dir': self.buffer_dir,
             'wandb_project_name': self.wandb_project_name,
             'wandb_entity': self.wandb_entity,
             'wandb_mode': self.wandb_mode,
-            'name': self.name,
-            'uid': self.uid,
+            'exp_name': self.exp_name,
+            'exp_id': self.exp_id,
         }
         return {**exp_config, **u_config, **net_config}
 
-    def setup_wandb(self):
-        """Setup wandb."""
+    def init_wandb(self):
+        """Initialise wandb."""
         if self.log:
             wandb.init(
                 project=self.wandb_project_name,
                 entity=self.wandb_entity,
                 config=self.config(),
-                name=self.name,
+                name=self.exp_name,
                 mode=self.wandb_mode,
             )
 
-    def _create_dataloader(self) -> DataLoader:
-        """Create a dataloader from the replay buffer."""
-        dataset = self.buffer.load_tensor_dataset(self.curr_chkpt)
-        dataloader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, generator=self.torch_generator)
-        return dataloader
+    def close_wandb(self, final_eu: float, final_neu: float):
+        """Close wandb."""
+        if self.log:
+            wandb.summary['final_eu'] = final_eu
+            wandb.summary['final_neu'] = final_neu
+            wandb.finish()
 
-    def train(self):
+    def log_checkpoint(self, eu: float, neu: float, loss_dict: dict):
+        """Log the checkpoint."""
+        if self.log:
+            wandb.log({
+                'eu': eu,
+                'neu': neu,
+                **loss_dict
+            })
+
+    def _calc_policy_loss(self):
+        pass
+
+    def _calc_value_loss(self):
+        pass
+
+    def train(self) -> TrainResults:
         """Train the model from a dataset of MCTS trajectories."""
         self.model.train()  # Set the model to training mode.
         self.model.to(self.device)  # Move the model to the device.
-        dataloader = self._create_dataloader()  # Create a dataloader.
+        dataset = self.buffer.load_tensor_dataset(self.checkpointer.curr_chkpt)
+        dataloader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, generator=self.torch_generator)
 
         for epoch in range(self.epochs):  # Do supervised learning epochs.
             log_dict = {
@@ -204,6 +230,7 @@ class MOAlphaZero:
                 "loss": 0,
             }
             num_batches = len(dataloader)
+
             for states, accrued_rewards, policies, values in dataloader:
                 # Load data on the device.
                 states = states.to(self.device)
@@ -241,10 +268,8 @@ class MOAlphaZero:
             log_str += f"Loss: {log_dict['loss']}"
             print(log_str)
 
-        self.curr_chkpt += 1
-        self.save_model()
-        eu, neu = self.eval(search=self.eval_search)
-        print(f'Model {self.curr_chkpt} - Expected Utility: {eu} - Normalised Expected Utility: {neu}')
+        self.checkpointer.save_checkpoint()
+        return TrainResults(**log_dict)
 
     def prior_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
         """Compute the policy and value using the model."""
@@ -386,7 +411,7 @@ class MOAlphaZero:
         accrued_reward = np.zeros(self.num_objectives)
         return state, accrued_reward, 0
 
-    def _collect_episode(self, search: bool = True) -> tuple[Episode, State, Vector]:
+    def _collect_episode(self, search: bool = True) -> tuple[Episode, Vector]:
         transitions = []
         state, accrued_reward, timestep = self._reset_env()
         self._instantiate_tree_from_root(state, accrued_reward)
@@ -415,100 +440,61 @@ class MOAlphaZero:
             accrued_reward = accrued_reward + (self.gamma ** timestep) * reward
             timestep += 1
 
-            if terminated or truncated:
+            if terminated:
                 break
+            elif truncated:
+                transitions[-1].value = self._bootstrap(transitions[-1].reward,
+                                                        state,
+                                                        accrued_reward)
 
             if self.reset_tree:  # Update the tree.
                 self._instantiate_tree_from_root(state, accrued_reward)
             else:
                 self.tree.advance(action)
 
-        return transitions, state, accrued_reward
+        return transitions, accrued_reward
 
-    def collect_episodes(self):
-        """Collect episodes using MCTS."""
+    def _calc_results(self, total_returns: Sequence[Vector]) -> RolloutResults:
+        """Log the results of the evaluation."""
+        total_returns = np.array(total_returns)
+        eu = self.u_func.from_returns(total_returns)
+        neu = self.u_func.normalise_utility(eu)
+        results = RolloutResults(num_samples=len(total_returns), eu=float(eu), neu=float(neu))
+        return results
+
+    def collect_episodes(self) -> RolloutResults:
+        """Collect episodes using MCTS.
+
+        Note:
+            We collect a **minimum** of `self.eval_episodes` episodes. This is to ensure that we have enough data to
+            train the model. We continue to collect episodes until a new model is available. This is done to ensure that
+            the least amount of time is wasted.
+        """
         self.model.eval()  # Set the model to evaluation mode.
-        self.load_model()
+        total_returns = []
 
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
                 print(f"Collecting episode {i}...")
-                episode_transitions, last_state, total_return = self._collect_episode(search=True)
-                if episode_transitions[-1].truncated:
-                    episode_transitions[-1].value = self._bootstrap(episode_transitions[-1].reward,
-                                                                    last_state,
-                                                                    total_return)
+                episode_transitions, total_return = self._collect_episode(search=True)
                 self.buffer.add(episode_transitions)
+                total_returns.append(total_return)
                 print(f"Episode {i} discounted reward: {total_return}")
 
-        self.buffer.save_to_tensor_dataset(self.curr_chkpt)
+        self.buffer.save_to_tensor_dataset(self.checkpointer.curr_chkpt)
+        self.buffer.clear()
+        results = self._calc_results(total_returns)
+        return results
 
-    def eval(self, search: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    def eval(self, search: bool = False) -> RolloutResults:
         """Evaluate the agent."""
         self.model.eval()  # Set the model to evaluation mode.
         total_returns = []
 
         with torch.no_grad():
             for i in range(1, self.eval_episodes + 1):
-                print(f'Evaluating episode {i}...')
-                episode_transitions, last_state, total_return = self._collect_episode(search=search)
+                episode_transitions, total_return = self._collect_episode(search=search)
                 total_returns.append(total_return)
 
-        total_returns = np.array(total_returns)
-        expected_utility = self.u_func.from_returns(total_returns)
-        norm_expected_utility = self.u_func.from_returns(total_returns, normalise=True)
-
-        if self.log:
-            wandb.log({
-                "eval/expected_utility": expected_utility,
-                "eval/norm_expected_utility": norm_expected_utility
-            })
-        return expected_utility, norm_expected_utility
-
-    def save_model(self):
-        """Save the model to a file."""
-        path = os.path.join(self.checkpoint_dir, f'chkpt_{self.curr_chkpt}.pt')
-        chkpt = {
-            'model': self.model.state_dict(),
-            'optimizer': self.optimizer.state_dict(),
-        }
-        torch.save(chkpt, path)
-
-    def load_model(self, chkpt: Optional[int] = None):
-        """Load the model from a file."""
-        checkpoints = []
-        for f_name in os.listdir(self.checkpoint_dir):
-            if f_name.endswith('.pt'):
-                checkpoint_id = int(f_name.split('_')[-1].split('.')[0])
-                checkpoints.append((f_name, checkpoint_id))
-
-        if not checkpoints:
-            print('Initialising model from scratch.')
-            return
-
-        chkpts = sorted(checkpoints, key=lambda x: x[1])
-        last_chkpt_f, last_chkpt = chkpts[-1]
-
-        if chkpt is None:
-            if last_chkpt > self.curr_chkpt:
-                chkpt_f = os.path.join(self.checkpoint_dir, last_chkpt_f)
-            else:
-                print('No newer model available.')
-                return
-        else:
-            chkpt_exists = False
-            for f_name, chkpt_id in chkpts:
-                if chkpt_id == chkpt:
-                    chkpt_f = os.path.join(self.checkpoint_dir, f_name)
-                    chkpt_exists = True
-                    break
-            if not chkpt_exists:
-                print(f'Checkpoint {chkpt} does not exist.')
-                return
-
-        # Load model and optimizer state
-        print(f'Loading model from {chkpt_f}')
-        self.curr_chkpt = last_chkpt  # Update the current checkpoint.
-        chkpt = torch.load(chkpt_f)
-        self.model.load_state_dict(chkpt['model'])
-        self.optimizer.load_state_dict(chkpt['optimizer'])
+        results = self._calc_results(total_returns)
+        return results

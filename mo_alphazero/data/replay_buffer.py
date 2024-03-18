@@ -1,6 +1,7 @@
 import os
 import uuid
 import torch
+import shutil
 import numpy as np
 
 from torch.utils.data import TensorDataset, ConcatDataset
@@ -12,6 +13,7 @@ class ReplayBuffer:
 
     def __init__(
             self,
+            exp_id: str,
             num_objectives: int = 2,
             gamma: float = 1.0,
             keep_iters: int = 1,
@@ -20,12 +22,13 @@ class ReplayBuffer:
             buffer_dir: str = 'replay_buffers'
     ):
         """Initialize the replay buffer."""
+        self.exp_id = exp_id
         self.num_objectives = num_objectives
         self.gamma = gamma
         self.keep_iters = keep_iters
         self.real_frac = real_frac
         self.real_frac_decay = real_frac_decay
-        self.buffer_dir = buffer_dir
+        self.buffer_dir = os.path.join(buffer_dir, exp_id)
 
         self.buffer = []
 
@@ -64,28 +67,43 @@ class ReplayBuffer:
         dataset = TensorDataset(states, accrued_rewards, policies, values)
         return dataset
 
-    def save_to_tensor_dataset(self, curr_model_chkpt: int):
+    def save_to_tensor_dataset(self, model_chkpt: int):
         """Save the replay buffer as a dataset of tensors."""
         tensor_dataset = self.to_tensor_dataset()
-        filename = f'{self.buffer_dir}/{uuid.uuid4()}_{curr_model_chkpt}.pt'
-        torch.save(tensor_dataset, filename)
+        chkpt_dir = os.path.join(self.buffer_dir, str(model_chkpt))
+        os.makedirs(chkpt_dir, exist_ok=True)
+        file_p = os.path.join(chkpt_dir, f"{uuid.uuid4()}.pt")
+        torch.save(tensor_dataset, file_p)
 
-    def load_tensor_dataset(self, curr_model_chkpt: int) -> ConcatDataset:
+    def load_tensor_dataset(self, last_chkpt: int, remove_old: bool = True) -> ConcatDataset:
         """Load the replay buffer as a dataset of tensors."""
-        buffer_files = [f_name for f_name in os.listdir(self.buffer_dir) if f_name.endswith('.pt')]
-        keep_buffer_files = []
-        for f_name in buffer_files:
-            if int(f_name.split('_')[-1].split('.')[0]) > curr_model_chkpt - self.keep_iters:
-                keep_buffer_files.append(f_name)
+        if remove_old:
+            dir_op = lambda d: shutil.rmtree(d)  # Necessary to remove non-empty folders.
+        else:
+            dir_op = lambda d: None
+
+        included_dirs = []
+        for d in os.listdir(self.buffer_dir):
+            d_path = os.path.join(self.buffer_dir, d)
+            if os.path.isdir(d_path) and int(d) >= last_chkpt - self.keep_iters:
+                included_dirs.append(d_path)
             else:
-                os.remove(os.path.join(self.buffer_dir, f_name))
-        buffers = [torch.load(os.path.join(self.buffer_dir, f_name)) for f_name in keep_buffer_files]
+                dir_op(d_path)
+
+        buffer_files = [os.path.join(d, f) for d in included_dirs for f in os.listdir(d) if f.endswith('.pt')]
+        buffers = [torch.load(f) for f in buffer_files]
         return ConcatDataset(buffers)
+
+    def get_num_chunks(self, chkpt: int) -> int:
+        """Get the chunks for a checkpoint."""
+        chkpt_dir = os.path.join(self.buffer_dir, str(chkpt))
+        if not os.path.exists(chkpt_dir):
+            return 0
+        return len([f for f in os.listdir(chkpt_dir) if f.endswith('.pt')])
 
     def clear(self):
         """Clear the buffer."""
         self.buffer = []
-        self.partial_traj = []
 
     def __len__(self) -> int:
         """Get the size of the buffer."""

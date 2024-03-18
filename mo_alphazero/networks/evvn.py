@@ -23,7 +23,7 @@ class EVVN(nn.Module):
     """A multi-objective AlphaZero Extended Vector Value Network."""
 
     def __init__(self,
-                 input_dim: int,
+                 obs_dim: int,
                  num_objectives: int,
                  num_actions: int,
                  shared_hidden_dims: Sequence[int] = (64, 64),
@@ -32,7 +32,8 @@ class EVVN(nn.Module):
                  activation_fn: Callable = nn.ReLU,
                  ):
         super(EVVN, self).__init__()
-        self.shared_layers = mlp_block([input_dim, ] + list(shared_hidden_dims), activation_fn=activation_fn)
+        aug_obs_dim = obs_dim + num_objectives
+        self.shared_layers = mlp_block([aug_obs_dim, ] + list(shared_hidden_dims), activation_fn=activation_fn)
 
         self.policy_head = nn.Sequential(
             mlp_block(policy_hidden_dims, activation_fn=activation_fn),
@@ -67,5 +68,5 @@ class EVVN(nn.Module):
     def forward(self, state: torch.Tensor, accrued_reward: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Get the policy and value from a state."""
         x = self._preprocess_state(state, accrued_reward)
-        x = self.shared_layers(state)
+        x = self.shared_layers(x)
         return self.policy_head(x), self.value_head(x)
