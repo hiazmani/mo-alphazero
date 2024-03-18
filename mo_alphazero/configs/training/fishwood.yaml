@@ -3,8 +3,9 @@ experiment:
   chunk_size: 20
   num_train_iters: 100
 
-wandb:
-  log: true
+logger:
+  use_prints: true
+  use_wandb: true
   wandb_project_name: MO-AlphaZero
   wandb_entity: null
   wandb_mode: online

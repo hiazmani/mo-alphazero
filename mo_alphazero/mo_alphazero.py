@@ -1,6 +1,6 @@
 import torch
 import wandb
-import time
+import uuid
 import gymnasium as gym
 import numpy as np
 import torch.nn as nn
@@ -13,6 +13,7 @@ from omegaconf import DictConfig, OmegaConf
 
 from mo_alphazero.custom_types import State, Action, Vector, Policy, Transition, Episode, RolloutResults, TrainResults
 from mo_alphazero.experiments.checkpointer import Checkpointer
+from mo_alphazero.experiments.logger import Logger
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.networks import init_network
@@ -49,16 +50,10 @@ class MOAlphaZero:
             e_coef: float = 0.0,
             eval_episodes: int = 5,
             eval_search: bool = False,
-            wait_limit_s: int = 3600,
             device: str = "cpu",
             seed: int = 42,
-            log: bool = False,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            wandb_project_name: str = "MO-AlphaZero",
-            wandb_entity: Optional[str] = None,
-            wandb_mode: str = "online",
-            exp_name: str = 'MOAlphaZero',
             exp_id: Optional[str] = None,
     ):
         self.env = env
@@ -83,33 +78,27 @@ class MOAlphaZero:
         self.e_coef = e_coef
         self.eval_episodes = eval_episodes
         self.eval_search = eval_search
-        self.wait_limit_s = wait_limit_s
         self.device = device
         self.seed = seed
-        self.log = log
         self.chkpt_dir = checkpoint_dir
         self.buffer_dir = buffer_dir
-        self.wandb_project_name = wandb_project_name
-        self.wandb_entity = wandb_entity
-        self.wandb_mode = wandb_mode
-        self.exp_name = exp_name
-        self.exp_id = exp_id if exp_id is not None else exp_name
+        self.exp_id = exp_id if exp_id is not None else str(uuid.uuid4())
 
         # Extract environment properties.
         self.obs_dim = env.observation_space.shape[0]
         assert isinstance(env.action_space, gym.spaces.Discrete)
         self.num_actions = env.action_space.n
 
-        # Setup model and optimizer.
-        self.model = init_network(self.obs_dim, self.num_objectives, self.num_actions, network_config)
-        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=l2_reg)
-
         # Set the random number generators.
         self.np_generator = np.random.default_rng(self.seed)
         self.torch_generator = torch.Generator(device=self.device)
         self.torch_generator.manual_seed(self.seed)
 
-        # Set the buffer and checkpointer.
+        # Initialise the model and optimizer.
+        self.model = init_network(self.obs_dim, self.num_objectives, self.num_actions, network_config)
+        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=l2_reg)
+
+        # Initialise the buffer.
         self.keep_iters = keep_iters
         self.real_frac = real_frac
         self.real_frac_decay = real_frac_decay
@@ -120,6 +109,8 @@ class MOAlphaZero:
                                    real_frac=self.real_frac,
                                    real_frac_decay=self.real_frac_decay,
                                    buffer_dir=self.buffer_dir)
+
+        # Initialise the checkpointer.
         self.checkpointer = Checkpointer(model=self.model,
                                          optimizer=self.optimizer,
                                          exp_id=exp_id,
@@ -168,46 +159,13 @@ class MOAlphaZero:
             'e_coef': self.e_coef,
             'eval_episodes': self.eval_episodes,
             'eval_search': self.eval_search,
-            'wait_limit_s': self.wait_limit_s,
             'device': self.device,
             'seed': self.seed,
-            'log': self.log,
             'checkpoint_dir': self.chkpt_dir,
             'buffer_dir': self.buffer_dir,
-            'wandb_project_name': self.wandb_project_name,
-            'wandb_entity': self.wandb_entity,
-            'wandb_mode': self.wandb_mode,
-            'exp_name': self.exp_name,
             'exp_id': self.exp_id,
         }
         return {**exp_config, **u_config, **net_config}
-
-    def init_wandb(self):
-        """Initialise wandb."""
-        if self.log:
-            wandb.init(
-                project=self.wandb_project_name,
-                entity=self.wandb_entity,
-                config=self.config(),
-                name=self.exp_name,
-                mode=self.wandb_mode,
-            )
-
-    def close_wandb(self, final_eu: float, final_neu: float):
-        """Close wandb."""
-        if self.log:
-            wandb.summary['final_eu'] = final_eu
-            wandb.summary['final_neu'] = final_neu
-            wandb.finish()
-
-    def log_checkpoint(self, eu: float, neu: float, loss_dict: dict):
-        """Log the checkpoint."""
-        if self.log:
-            wandb.log({
-                'eu': eu,
-                'neu': neu,
-                **loss_dict
-            })
 
     def _calc_policy_loss(self):
         pass
@@ -258,16 +216,6 @@ class MOAlphaZero:
                 log_dict["loss"] += loss.item()
 
             log_dict = {k: v / num_batches for k, v in log_dict.items()}  # Average the losses over the minibatches.
-
-            if self.log:
-                wandb.log(log_dict)
-
-            log_str = f"Epoch {epoch} - Policy loss: {log_dict['policy_loss']} - "
-            log_str += f"Value loss: {log_dict['value_loss']} - "
-            log_str += f"Entropy loss: {log_dict['entropy_loss']} - "
-            log_str += f"Loss: {log_dict['loss']}"
-            print(log_str)
-
         self.checkpointer.save_checkpoint()
         return TrainResults(**log_dict)
 
@@ -475,11 +423,9 @@ class MOAlphaZero:
 
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
-                print(f"Collecting episode {i}...")
                 episode_transitions, total_return = self._collect_episode(search=True)
                 self.buffer.add(episode_transitions)
                 total_returns.append(total_return)
-                print(f"Episode {i} discounted reward: {total_return}")
 
         self.buffer.save_to_tensor_dataset(self.checkpointer.curr_chkpt)
         self.buffer.clear()

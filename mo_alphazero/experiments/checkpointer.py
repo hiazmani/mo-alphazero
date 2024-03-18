@@ -48,8 +48,10 @@ class Checkpointer:
         checkpoints = [int(f) for f in os.listdir(self.exp_chkpt_dir) if f.isdigit()]
         return sorted(checkpoints)
 
-    def new_checkpoint_available(self) -> bool:
+    def new_checkpoint_available(self, search_disk: bool = False) -> bool:
         """Check if a new model is available."""
+        if search_disk:
+            self.available_checkpoints = self.get_available_checkpoints()
         return self.curr_chkpt < self.last_checkpoint
 
     def save_checkpoint(self):

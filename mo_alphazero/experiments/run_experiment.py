@@ -10,6 +10,7 @@ from omegaconf import DictConfig, OmegaConf
 from mo_alphazero.environments import make_env, min_max_vec
 from mo_alphazero.mo_alphazero import MOAlphaZero
 from mo_alphazero.utility import make_u
+from mo_alphazero.experiments.logger import Logger
 from mo_alphazero.custom_types import RolloutResults, TrainResults
 
 
@@ -17,6 +18,28 @@ def generate_exp_name(config: DictConfig) -> str:
     """Generate the experiment name."""
     run_name = f"{config.environment.env_id}_{config.utility_function.u_name}_{config.mo_az.seed}"
     return run_name
+
+
+def process_results(results: list[RolloutResults]) -> RolloutResults:
+    """Process the results from the worker processes."""
+    eu = 0
+    neu = 0
+    num_samples = 0
+
+    for result in results:
+        num_samples += result.num_samples
+        eu += result.eu * result.num_samples
+        neu += result.neu * result.num_samples
+    eu /= num_samples
+    neu /= num_samples
+    return RolloutResults(eu=eu, neu=neu, num_samples=num_samples)
+
+
+def init_logger(config: DictConfig) -> Logger:
+    """Initialise a logger."""
+    logger_params = OmegaConf.to_container(config.logger, resolve=True)
+    logger = Logger(exp_name=generate_exp_name(config), **logger_params)
+    return logger
 
 
 def init_agent(config: DictConfig, exp_id: str) -> MOAlphaZero:
@@ -29,21 +52,17 @@ def init_agent(config: DictConfig, exp_id: str) -> MOAlphaZero:
     env, num_objectives = make_env(config.environment.env_id, config.environment.gamma, config.environment.args)
     min_vec, max_vec = min_max_vec(config.environment.env_id)
     u_func = make_u(config.utility_function.u_name, min_vec, max_vec)
-    exp_name = generate_exp_name(config)
 
-    # Extract parameters.
+    # Extract parameters and initialise agent.
     mo_az_params = OmegaConf.to_container(config.mo_az, resolve=True)
-    wandb_params = OmegaConf.to_container(config.wandb, resolve=True)
-
     agent = MOAlphaZero(env=env,
                         num_objectives=num_objectives,
                         gamma=config.environment.gamma,
                         network_config=config.network,
                         u_func=u_func,
-                        exp_name=exp_name,
                         exp_id=exp_id,
                         **mo_az_params,
-                        **wandb_params, )
+                        )
     return agent
 
 
@@ -51,13 +70,18 @@ def run_single_worker(config: DictConfig):
     """Run an experiment with a single worker."""
     exp_id = str(uuid.uuid4())
     agent = init_agent(config, exp_id=exp_id)
-    agent.init_wandb()
-    agent.checkpointer.load_last_checkpoint()
+    logger = init_logger(config)
+    logger.init(agent.config())
+    chkpt = agent.checkpointer.load_last_checkpoint()
 
     for i in range(config.experiment.num_train_iters):
-        agent.collect_episodes()
-        agent.train()
-        agent.checkpointer.load_last_checkpoint()
+        rollout_results = agent.collect_episodes()
+        train_results = agent.train()
+        logger.log_checkpoint(chkpt, rollout_results, train_results)
+        chkpt = agent.checkpointer.load_last_checkpoint()
+
+    rollout_results = agent.collect_episodes()
+    logger.finish(rollout_results)
 
 
 def collector_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutResults:
@@ -72,11 +96,10 @@ def collector_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutResult
     if job == 'fill':
         done = lambda: agent.buffer.get_num_chunks(chkpt) >= num_chunks
     else:
-        done = lambda: agent.checkpointer.new_checkpoint_available()
+        done = lambda: agent.checkpointer.new_checkpoint_available(search_disk=True)
 
     res_lst = []
     while not done():
-        print('enter once?')
         res = agent.collect_episodes()
         res_lst.append(res)
 
@@ -101,26 +124,15 @@ def train_or_wait_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutRe
         return collector_worker(worker_input)
 
 
-def process_results(results: list[RolloutResults]) -> RolloutResults:
-    """Process the results from the worker processes."""
-    eu = 0
-    neu = 0
-    num_samples = 0
-
-    for result in results:
-        num_samples += result.num_samples
-        eu += result.eu * result.num_samples
-        neu += result.neu * result.num_samples
-    eu /= num_samples
-    neu /= num_samples
-    return RolloutResults(eu=eu, neu=neu, num_samples=num_samples)
-
-
 def run_multi_worker(config: DictConfig):
     """Run an experiment with multiple workers."""
     exp_id = str(uuid.uuid4())
-    logger_agent = init_agent(config, exp_id)
-    logger_agent.init_wandb()
+    logger_agent = init_agent(config, exp_id=exp_id)
+    logger = init_logger(config)
+    logger.init(logger_agent.config())
+    chkpt = logger_agent.checkpointer.load_last_checkpoint()
+
+    # Override the number of iterations to process chunks.
     num_chunks = config.mo_az.num_episodes // config.experiment.num_workers
     config.mo_az.num_episodes = num_chunks  # Override the number of iterations to match the number of workers.
 
@@ -129,19 +141,17 @@ def run_multi_worker(config: DictConfig):
     train_inputs = [(config, exp_id, 'await') for _ in range(config.experiment.num_workers - 1)]
     train_inputs.insert(0, (config, exp_id, 'train'))
 
-    loss_dict = {}
     with multiprocessing.Pool(processes=config.experiment.num_workers) as pool:
         for i in range(config.experiment.num_train_iters):
-            result_lst = pool.map(collector_worker, collect_inputs)
-            results = process_results(result_lst)
-            logger_agent.log_checkpoint(results.eu, results.neu, loss_dict)
+            rollout_results_lst = pool.map(collector_worker, collect_inputs)
+            rollout_results = process_results(rollout_results_lst)
             loss_dict = pool.map(train_or_wait_worker, train_inputs)[0]
+            logger.log_checkpoint(chkpt, rollout_results, loss_dict)
+            chkpt = logger_agent.checkpointer.load_last_checkpoint()
 
-        result_lst = pool.map(collector_worker, collect_inputs)
-        results = process_results(result_lst)
-        logger_agent.log_checkpoint(results.eu, results.neu, loss_dict)
-
-    logger_agent.close_wandb(results.eu, results.neu)
+        rollout_results_lst = pool.map(collector_worker, collect_inputs)
+        rollout_results = process_results(rollout_results_lst)
+    logger.finish(rollout_results)
 
 
 def run_experiment(config: DictConfig):
@@ -166,7 +176,7 @@ if __name__ == '__main__':
         type=str,
         default=[
             'experiment.num_workers=5',
-            'wandb.log=false',
+            'logger.use_wandb=false',
             'mo_az.num_episodes=5'
         ],
         help='Override parameters from the config file.'
