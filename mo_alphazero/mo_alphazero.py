@@ -5,7 +5,6 @@ import numpy as np
 import torch.nn as nn
 import torch.nn.functional as F
 
-from torch.utils.data import TensorDataset
 from copy import deepcopy
 from typing import Optional, Sequence, Callable
 from torch.utils.data import DataLoader
@@ -13,11 +12,16 @@ from omegaconf import DictConfig, OmegaConf
 
 from mo_alphazero.custom_types import State, Action, Vector, Policy, Transition, Episode, RolloutResults, TrainResults
 from mo_alphazero.experiments.checkpointer import Checkpointer
-from mo_alphazero.experiments.logger import Logger
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.networks import init_network
 from mo_alphazero.tree import Tree, Node
+
+"""
+WARNING: This code relies critically on deepcopy to make an exact copy of the environment at its current state. However,
+the gymnasium environments use EZPickle which directly conflicts with this purpose. To avoid this, remove the EZPickle 
+inheritance.
+"""
 
 
 class MOAlphaZero:
