@@ -175,9 +175,9 @@ if __name__ == '__main__':
         nargs="+",
         type=str,
         default=[
-            'experiment.num_workers=5',
+            'experiment.num_workers=1',
             'logger.use_wandb=false',
-            'mo_az.num_episodes=5'
+            'mo_az.num_episodes=50'
         ],
         help='Override parameters from the config file.'
     )

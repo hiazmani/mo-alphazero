@@ -37,15 +37,12 @@ class Node:
         self.children_visits = np.zeros(self.num_children)
         self.children_rewards = np.zeros((self.num_children, num_objectives))
         self.children_values = np.zeros((self.num_children, num_objectives))
-        self.children_values = np.tile(value, (self.num_children, 1))
 
     def __repr__(self) -> str:
-        node_str = f"Node(parent_action={self.parent_action}, "
-        node_str += f"value={self.value}, "
-        node_str += f"children_values={self.children_values.tolist()}, "
-        node_str += f"valid_actions={self.valid_actions}, "
-        node_str += f"parent={self.parent}, "
-        node_str += f"num_objectives={self.num_objectives})"
+        node_str = f"Node(value={self.value},  "
+        node_str += f"accrued_reward={self.accrued_reward},  "
+        node_str += f"children_visits={self.children_visits.tolist()},  "
+        node_str += f"children_values={self.children_values.tolist()})"
         return node_str
 
     def expand(self,

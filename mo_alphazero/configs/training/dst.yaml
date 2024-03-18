@@ -16,10 +16,10 @@ environment:
   args: null
 
 network:
-  network_type: evvn
-  shared_hidden_dims: [ 128, 128 ]
-  policy_hidden_dims: [ 128, 64 ]
-  value_hidden_dims: [ 128, 64 ]
+  network_type: extended_network
+  shared_hidden_dims: [ 128, 64 ]
+  policy_hidden_dims: [ 64, ]
+  value_hidden_dims: [ 64, ]
   activation: relu
 
 utility_function:
@@ -31,21 +31,22 @@ mo_az:
   real_frac: 0.5
   real_frac_decay: 1.0
   num_rollouts: 500
+  q_transform: identity
   add_dirichlet_noise: true
-  dirichlet_weight: 2.5
+  dirichlet_weight: 1.0
   puct_coef: 3.0
   temp: 1.0
   reset_tree: true
   batch_size: 64
   epochs: 2
-  lr: 0.0001
+  lr: 1e-4
   l2_reg: 1e-4
-  grad_clip: 1.0
+  grad_clip: 50.0
   v_coef: 0.5
   e_coef: 0.0
   eval_episodes: 30
   eval_search: true
   device: cpu
-  seed: 42
+  seed: 1
   checkpoint_dir: checkpoints
   buffer_dir: replay_buffers

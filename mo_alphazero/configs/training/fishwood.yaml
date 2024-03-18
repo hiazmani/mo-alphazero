@@ -18,7 +18,7 @@ environment:
     woodproba: 1.0
 
 network:
-  network_type: evvn
+  network_type: extended_network
   shared_hidden_dims: [ 128, 128 ]
   policy_hidden_dims: [ 128, ]
   value_hidden_dims: [ 128, ]

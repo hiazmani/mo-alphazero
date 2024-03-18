@@ -1,6 +1,8 @@
 import torch.nn as nn
+
 from omegaconf import DictConfig
-from mo_alphazero.networks.evvn import EVVN
+from mo_alphazero.networks.extended_network import ExtendedNetwork
+from mo_alphazero.networks.wgan import WGAN
 from typing import Callable
 
 
@@ -24,14 +26,23 @@ def init_network(obs_dim: int, num_objectives: int, num_actions: int, config: Di
     """
     activation_fn = get_activation_fn(config.activation)
 
-    if config.network_type == 'evvn':
-        network = EVVN(obs_dim,
-                       num_objectives,
-                       num_actions,
-                       shared_hidden_dims=config.shared_hidden_dims,
-                       policy_hidden_dims=config.policy_hidden_dims,
-                       value_hidden_dims=config.value_hidden_dims,
-                       activation_fn=activation_fn)
+    if config.network_type == 'extended_network':
+        network = ExtendedNetwork(
+            obs_dim,
+            num_objectives,
+            num_actions,
+            shared_hidden_dims=config.shared_hidden_dims,
+            policy_hidden_dims=config.policy_hidden_dims,
+            value_hidden_dims=config.value_hidden_dims,
+            activation_fn=activation_fn
+        )
+    elif config.network_type == 'WGAN':
+        network = WGAN(
+            obs_dim,
+            num_objectives,
+            num_actions,
+            activation_fn=activation_fn
+        )
     else:
         raise ValueError(f"Network {config.network} not supported.")
     return network

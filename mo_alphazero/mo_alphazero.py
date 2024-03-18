@@ -1,11 +1,11 @@
 import torch
-import wandb
 import uuid
 import gymnasium as gym
 import numpy as np
 import torch.nn as nn
 import torch.nn.functional as F
 
+from torch.utils.data import TensorDataset
 from copy import deepcopy
 from typing import Optional, Sequence, Callable
 from torch.utils.data import DataLoader
@@ -41,6 +41,7 @@ class MOAlphaZero:
             puct_coef: float = 3.0,
             temp: float = 1.0,
             reset_tree: bool = True,
+            reward_percentile: float = 0.75,
             batch_size: int = 32,
             epochs: int = 2,
             lr: float = 0.0001,
@@ -69,6 +70,7 @@ class MOAlphaZero:
         self.puct_coef = puct_coef
         self.temp = temp
         self.reset_tree = reset_tree
+        self.reward_percentile = reward_percentile
         self.batch_size = batch_size
         self.epochs = epochs
         self.lr = lr
@@ -150,6 +152,7 @@ class MOAlphaZero:
             'puct_coef': self.puct_coef,
             'temp': self.temp,
             'reset_tree': self.reset_tree,
+            'reward_percentile': self.reward_percentile,
             'batch_size': self.batch_size,
             'epochs': self.epochs,
             'lr': self.lr,
@@ -197,7 +200,8 @@ class MOAlphaZero:
                 values = values.to(self.device)
 
                 # Compute loss
-                pred_log_policies, pred_values = self.model(states, accrued_rewards)
+                pred_logits, pred_values = self.model(states, accrued_rewards)
+                pred_log_policies = pred_logits - pred_logits.logsumexp(dim=1, keepdim=True)
                 pred_policies = torch.exp(pred_log_policies)
                 policy_loss = -torch.mean(torch.sum(pred_log_policies * policies, dim=1))
                 value_loss = F.mse_loss(pred_values, values)
@@ -225,6 +229,7 @@ class MOAlphaZero:
         tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
         policy_logprobs, value = self.model(tensor_state, tensor_ar)
         policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
+        policy = policy / np.sum(policy)
         return policy, value.to("cpu").detach().numpy()
 
     def _bootstrap(self, reward: Vector, next_state: State, next_accrued_reward: Vector) -> Vector:
@@ -284,20 +289,20 @@ class MOAlphaZero:
                 terminated: bool,
                 truncated: bool) -> Node:
         """Perform the expansion step of AlphaZero."""
-        tensor_state = torch.tensor(next_state, dtype=torch.float32)
+        tensor_next_state = torch.tensor(next_state, dtype=torch.float32)
         accrued_reward = current_node.accrued_reward + reward * (self.gamma ** current_node.depth)
         tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
         if terminated:
             prior_logits = np.zeros(self.num_actions)
             value = np.zeros(self.num_objectives)
         else:
-            prior_logits, value = self.model(tensor_state, tensor_ar)
+            prior_logits, value = self.model(tensor_next_state, tensor_ar)
             prior_logits = prior_logits.to("cpu").detach().numpy()
             value = value.to("cpu").detach().numpy()
 
         valid_actions = np.ones(self.num_actions, dtype=bool)  # Assume all actions are valid.
         current_node = current_node.expand(action=action,
-                                           next_state_emb=tensor_state,
+                                           next_state_emb=tensor_next_state,
                                            reward=reward,
                                            value=value,
                                            children_prior_logits=prior_logits,
@@ -394,6 +399,7 @@ class MOAlphaZero:
                 transitions[-1].value = self._bootstrap(transitions[-1].reward,
                                                         state,
                                                         accrued_reward)
+                break
 
             if self.reset_tree:  # Update the tree.
                 self._instantiate_tree_from_root(state, accrued_reward)
@@ -424,6 +430,7 @@ class MOAlphaZero:
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
                 episode_transitions, total_return = self._collect_episode(search=True)
+                print('total return: ', total_return)
                 self.buffer.add(episode_transitions)
                 total_returns.append(total_return)
 

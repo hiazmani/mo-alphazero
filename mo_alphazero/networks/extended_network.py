@@ -1,26 +1,12 @@
 import torch
-import numpy as np
 import torch.nn as nn
 
+from mo_alphazero.networks.shared import mlp_block, layer_init
 from typing import Sequence, Callable
 
 
-def mlp_block(hidden_dims: Sequence[int], activation_fn: Callable = nn.ReLU) -> nn.Sequential:
-    """Create a block of fully connected layers with ReLU activations."""
-    layers = []
-    for hidden_in, hidden_out in zip(hidden_dims[:-1], hidden_dims[1:]):
-        layers.extend([nn.Linear(hidden_in, hidden_out), activation_fn()])
-    return nn.Sequential(*layers)
-
-
-def init_weights(m: nn.Module, std: float = np.sqrt(2.), bias_const: float = 1e-1) -> None:
-    if isinstance(m, nn.Linear):
-        torch.nn.init.xavier_uniform_(m.weight, gain=std)
-        torch.nn.init.constant_(m.bias, bias_const)
-
-
-class EVVN(nn.Module):
-    """A multi-objective AlphaZero Extended Vector Value Network."""
+class ExtendedNetwork(nn.Module):
+    """A multi-objective AlphaZero Extended Network."""
 
     def __init__(self,
                  obs_dim: int,
@@ -31,22 +17,20 @@ class EVVN(nn.Module):
                  value_hidden_dims: Sequence[int] = (64,),
                  activation_fn: Callable = nn.ReLU,
                  ):
-        super(EVVN, self).__init__()
+        super(ExtendedNetwork, self).__init__()
+
         aug_obs_dim = obs_dim + num_objectives
         self.shared_layers = mlp_block([aug_obs_dim, ] + list(shared_hidden_dims), activation_fn=activation_fn)
 
         self.policy_head = nn.Sequential(
             mlp_block(policy_hidden_dims, activation_fn=activation_fn),
-            nn.Linear(policy_hidden_dims[-1], num_actions),
-            nn.LogSoftmax(dim=-1)
+            layer_init(nn.Linear(policy_hidden_dims[-1], num_actions), std=0.01)
         )
 
         self.value_head = nn.Sequential(
             mlp_block(value_hidden_dims, activation_fn=activation_fn),
-            nn.Linear(value_hidden_dims[-1], num_objectives)
+            layer_init(nn.Linear(value_hidden_dims[-1], num_objectives), std=1.0)
         )
-
-        self.apply(init_weights)
 
     @staticmethod
     def _preprocess_state(state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
