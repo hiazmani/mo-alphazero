@@ -80,8 +80,10 @@ def run_single_worker(config: DictConfig):
         logger.log_checkpoint(chkpt, rollout_results, train_results)
         chkpt = agent.checkpointer.load_last_checkpoint()
 
-    rollout_results = agent.collect_episodes()
-    logger.finish(rollout_results)
+    results = {}
+    for eval_type in config.experiment.evals:
+        results[eval_type] = agent.eval(eval_type)
+    logger.finish(**results)
 
 
 def collector_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutResults:
@@ -137,21 +139,25 @@ def run_multi_worker(config: DictConfig):
     config.mo_az.num_episodes = num_chunks  # Override the number of iterations to match the number of workers.
 
     # Setup worker jobs.
-    collect_inputs = [(config, exp_id, 'fill') for _ in range(config.experiment.num_workers)]
+    collect_mcts_inputs = [(config, exp_id, 'mcts') for _ in range(config.experiment.num_workers)]
     train_inputs = [(config, exp_id, 'await') for _ in range(config.experiment.num_workers - 1)]
     train_inputs.insert(0, (config, exp_id, 'train'))
 
     with multiprocessing.Pool(processes=config.experiment.num_workers) as pool:
         for i in range(config.experiment.num_train_iters):
-            rollout_results_lst = pool.map(collector_worker, collect_inputs)
+            rollout_results_lst = pool.map(collector_worker, collect_mcts_inputs)
             rollout_results = process_results(rollout_results_lst)
             loss_dict = pool.map(train_or_wait_worker, train_inputs)[0]
             logger.log_checkpoint(chkpt, rollout_results, loss_dict)
             chkpt = logger_agent.checkpointer.load_last_checkpoint()
 
-        rollout_results_lst = pool.map(collector_worker, collect_inputs)
-        rollout_results = process_results(rollout_results_lst)
-    logger.finish(rollout_results)
+        results = {}
+        for eval_type in config.experiment.evals:
+            worker_inputs = [(config, exp_id, eval_type) for _ in range(config.experiment.num_workers)]
+            worker_results = pool.map(collector_worker, worker_inputs)
+            results[eval_type] = process_results(worker_results)
+
+    logger.finish(**results)
 
 
 def run_experiment(config: DictConfig):

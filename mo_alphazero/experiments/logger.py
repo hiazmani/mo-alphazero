@@ -31,11 +31,21 @@ class Logger:
                 mode=self.wandb_mode,
             )
 
-    def finish(self, rollout_results: RolloutResults):
+    def finish(self,
+               mcts_results: Optional[RolloutResults] = None,
+               prior_results: Optional[RolloutResults] = None,
+               greedy_results: Optional[RolloutResults] = None):
         """Close wandb."""
         if self.use_wandb:
-            wandb.summary['final_eu'] = rollout_results.eu
-            wandb.summary['final_neu'] = rollout_results.neu
+            if mcts_results is not None:
+                wandb.run.summary['mcts_eu'] = mcts_results.eu
+                wandb.run.summary['mcts_neu'] = mcts_results.neu
+            if prior_results is not None:
+                wandb.run.summary['prior_eu'] = prior_results.eu
+                wandb.run.summary['prior_neu'] = prior_results.neu
+            if greedy_results is not None:
+                wandb.run.summary['greedy_eu'] = greedy_results.eu
+                wandb.run.summary['greedy_neu'] = greedy_results.neu
             wandb.finish()
 
     def log_checkpoint(self, chkpt: int, rollout_results: RolloutResults, train_results: TrainResults):

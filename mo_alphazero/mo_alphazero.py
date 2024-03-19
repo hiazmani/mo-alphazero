@@ -10,7 +10,17 @@ from typing import Optional, Sequence, Callable
 from torch.utils.data import DataLoader
 from omegaconf import DictConfig, OmegaConf
 
-from mo_alphazero.custom_types import State, Action, Vector, Policy, Transition, Episode, RolloutResults, TrainResults
+from mo_alphazero.custom_types import (
+    State,
+    Action,
+    Vector,
+    Policy,
+    Transition,
+    Episode,
+    RolloutResults,
+    TrainResults,
+    PolicyFunc,
+)
 from mo_alphazero.experiments.checkpointer import Checkpointer
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.utility.utility_function import UtilityFunction
@@ -53,7 +63,6 @@ class MOAlphaZero:
             grad_clip: float = 1.0,
             v_coef: float = 0.5,
             e_coef: float = 0.0,
-            eval_episodes: int = 5,
             eval_search: bool = False,
             device: str = "cpu",
             seed: int = 42,
@@ -82,7 +91,6 @@ class MOAlphaZero:
         self.grad_clip = grad_clip
         self.v_coef = v_coef
         self.e_coef = e_coef
-        self.eval_episodes = eval_episodes
         self.eval_search = eval_search
         self.device = device
         self.seed = seed
@@ -164,7 +172,6 @@ class MOAlphaZero:
             'grad_clip': self.grad_clip,
             'v_coef': self.v_coef,
             'e_coef': self.e_coef,
-            'eval_episodes': self.eval_episodes,
             'eval_search': self.eval_search,
             'device': self.device,
             'seed': self.seed,
@@ -235,6 +242,13 @@ class MOAlphaZero:
         policy = torch.exp(policy_logprobs).to("cpu").detach().numpy()
         policy = policy / np.sum(policy)
         return policy, value.to("cpu").detach().numpy()
+
+    def prior_greedy_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+        policy, value = self.prior_policy(state, accrued_reward)
+        action = np.argmax(policy)
+        greedy_policy = np.zeros(self.num_actions)
+        greedy_policy[action] = 1
+        return greedy_policy, value
 
     def _bootstrap(self, reward: Vector, next_state: State, next_accrued_reward: Vector) -> Vector:
         """Bootstrap the value prediction when the episode is truncated."""
@@ -351,7 +365,7 @@ class MOAlphaZero:
             temp=self.temp,
         )
 
-    def mcts_policy(self) -> tuple[Policy, Vector]:
+    def mcts_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
         """Perform Monte Carlo Tree Search to get the policy."""
         for rollout in range(self.num_rollouts):
             self.mcts_env = deepcopy(self.env)
@@ -368,16 +382,13 @@ class MOAlphaZero:
         accrued_reward = np.zeros(self.num_objectives)
         return state, accrued_reward, 0
 
-    def _collect_episode(self, search: bool = True) -> tuple[Episode, Vector]:
+    def _collect_episode(self, get_policy_and_value: PolicyFunc) -> tuple[Episode, Vector]:
         transitions = []
         state, accrued_reward, timestep = self._reset_env()
         self._instantiate_tree_from_root(state, accrued_reward)
 
         while 1:
-            if search:
-                policy, value = self.mcts_policy()
-            else:
-                policy, value = self.prior_policy(state, accrued_reward)
+            policy, value = get_policy_and_value(state, accrued_reward)
             action = self.np_generator.choice(self.num_actions, p=policy)
             next_state, reward, terminated, truncated, info = self.env.step(action)
             reward = np.array(reward)
@@ -433,7 +444,7 @@ class MOAlphaZero:
 
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
-                episode_transitions, total_return = self._collect_episode(search=True)
+                episode_transitions, total_return = self._collect_episode(get_policy_and_value=self.mcts_policy)
                 print('total return: ', total_return)
                 self.buffer.add(episode_transitions)
                 total_returns.append(total_return)
@@ -443,14 +454,23 @@ class MOAlphaZero:
         results = self._calc_results(total_returns)
         return results
 
-    def eval(self, search: bool = False) -> RolloutResults:
+    def eval(self, eval_episodes: int = 30, policy_type: str = 'greedy') -> RolloutResults:
         """Evaluate the agent."""
         self.model.eval()  # Set the model to evaluation mode.
         total_returns = []
 
+        if policy_type == 'greedy':
+            get_policy_and_value = self.prior_greedy_policy
+        elif policy_type == 'prior':
+            get_policy_and_value = self.prior_policy
+        elif policy_type == 'mcts':
+            get_policy_and_value = self.mcts_policy
+        else:
+            raise ValueError(f"Unknown policy type: {policy_type}")
+
         with torch.no_grad():
-            for i in range(1, self.eval_episodes + 1):
-                episode_transitions, total_return = self._collect_episode(search=search)
+            for i in range(1, eval_episodes + 1):
+                episode_transitions, total_return = self._collect_episode(get_policy_and_value=get_policy_and_value)
                 total_returns.append(total_return)
 
         results = self._calc_results(total_returns)

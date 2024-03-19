@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 from dataclasses import dataclass
-from typing import TypeAlias, Union
+from typing import TypeAlias, Union, Callable
 
 State: TypeAlias = np.ndarray
 Action: TypeAlias = Union[np.ndarray, int]
@@ -39,3 +39,4 @@ class RolloutResults:
 
 TrainResults = dict[str, float]
 Episode = list[Transition]
+PolicyFunc = Callable[[State, Vector], tuple[Policy, Vector]]

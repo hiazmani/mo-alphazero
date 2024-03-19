@@ -2,6 +2,8 @@ experiment:
   num_workers: 10
   chunk_size: 20
   num_train_iters: 100
+  evals: [ mcts, prior, greedy ]
+  eval_episodes: ${..num_episodes}
 
 logger:
   use_prints: true
@@ -40,8 +42,6 @@ mo_az:
   grad_clip: 1.0
   v_coef: 0.5
   e_coef: 0.0
-  eval_episodes: 30
-  eval_search: true
   device: cpu
   seed: 42
   checkpoint_dir: checkpoints
