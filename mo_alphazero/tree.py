@@ -70,6 +70,11 @@ class Node:
         """Compute the Q-values of the node."""
         return self.children_rewards + self.gamma * self.children_values
 
+    def compute_total_q_values(self) -> np.ndarray:
+        """Compute the total Q-values of the node."""
+        future_reward = (self.gamma ** self.depth) * self.compute_q_values()
+        return self.accrued_reward + future_reward
+
 
 class Tree:
     """A search tree to be used in AlphaZero.

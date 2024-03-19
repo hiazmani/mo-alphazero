@@ -271,7 +271,7 @@ class MOAlphaZero:
 
     def _calc_q_utilities(self, current_node: Node, normalise: bool = False) -> np.ndarray:
         """Compute the Q utilities of the node."""
-        q_values = current_node.compute_q_values()
+        q_values = current_node.compute_total_q_values()
         q_utilities = self.u_func(q_values, normalise=normalise)
         return q_utilities
 
