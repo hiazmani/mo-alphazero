@@ -45,10 +45,12 @@ agent:
   dirichlet_weight: 1.0
   puct_coef: 6.0
   temp: 1.0
+  num_critic_updates: 5
+  grad_lambda: 10.0
   batch_size: 64
-  epochs: 2
-  critic_lr: 1e-3
-  generator_lr: 1e-3
+  epochs: 1
+  critic_lr: 1e-4
+  generator_lr: 1e-4
   policy_lr: 1e-3
   l2_reg: 1e-4
   grad_clip: 50.0

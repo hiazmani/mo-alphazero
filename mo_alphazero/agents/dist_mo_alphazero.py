@@ -143,7 +143,6 @@ class DistMOAlphaZero(Agent):
             inputs=x,
             grad_outputs=torch.ones_like(epsilon)
         )[0]
-
         grad_norm = torch.norm(grads, dim=-1)
         penalty = torch.mean((grad_norm - 1) ** 2)
         return penalty
@@ -187,7 +186,7 @@ class DistMOAlphaZero(Agent):
         pred_log_policies = pred_logits - pred_logits.logsumexp(dim=1, keepdim=True)
         pred_policies = torch.exp(pred_log_policies)
         policy_loss = -torch.mean(torch.sum(policies * torch.log(pred_policies), dim=1))
-        entropy_loss = torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
+        entropy_loss = -torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
         self.policy_optimiser.zero_grad()
         policy_loss.backward()
         grad_norm = self._compute_grad_norm(self.model.policy.parameters())
@@ -203,13 +202,13 @@ class DistMOAlphaZero(Agent):
         train_results_lst = []
 
         for epoch in range(self.epochs):  # Do supervised learning epochs.
-            critic_loss = 0
-            gradient_penalty = 0
+            total_critic_loss = 0
+            total_gradient_penalty = 0
             for i in range(self.num_critic_updates):
                 states, accrued_rewards, policies, returns = next(iter(dataloader))
                 critic_loss, gradient_penalty = self._critic_update(states, accrued_rewards, returns)
-                critic_loss += critic_loss
-                gradient_penalty += gradient_penalty
+                total_critic_loss += critic_loss
+                total_gradient_penalty += gradient_penalty
 
             states, accrued_rewards, policies, returns = next(iter(dataloader))
             generator_loss = self._generator_update(states, accrued_rewards)
@@ -217,9 +216,9 @@ class DistMOAlphaZero(Agent):
 
             train_results = DistTrainResults(
                 epoch=self.train_epoch,
-                critic_loss=critic_loss / self.num_critic_updates,
+                critic_loss=total_critic_loss / self.num_critic_updates,
                 generator_loss=generator_loss,
-                gradient_penalty=gradient_penalty / self.num_critic_updates,
+                gradient_penalty=total_gradient_penalty / self.num_critic_updates,
                 policy_loss=policy_loss,
                 entropy_loss=entropy_loss,
                 policy_grad_norm=policy_grad_norm

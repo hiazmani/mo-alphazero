@@ -147,9 +147,9 @@ class VecMOAlphaZero(Agent):
                 pred_logits, pred_values = self.model(states, accrued_rewards)
                 pred_log_policies = pred_logits - pred_logits.logsumexp(dim=1, keepdim=True)
                 pred_policies = torch.exp(pred_log_policies)
-                policy_loss = -torch.mean(torch.sum(policies * torch.log(pred_policies), dim=1))
+                policy_loss = -torch.mean(torch.sum(policies * pred_log_policies, dim=1))
                 value_loss = F.mse_loss(pred_values, values)
-                entropy_loss = torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
+                entropy_loss = -torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
                 loss = policy_loss + self.v_coef * value_loss + self.e_coef * entropy_loss
 
                 # Perform update.

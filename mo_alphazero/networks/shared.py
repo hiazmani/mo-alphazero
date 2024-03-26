@@ -11,12 +11,6 @@ def layer_init(layer, std=np.sqrt(2), bias_const=0.0):
     return layer
 
 
-def init_weights(m: nn.Module, std: float = np.sqrt(2.), bias_const: float = 1e-1) -> None:
-    if isinstance(m, nn.Linear):
-        torch.nn.init.xavier_uniform_(m.weight, gain=std)
-        torch.nn.init.constant_(m.bias, bias_const)
-
-
 def mlp_block(hidden_dims: Sequence[int], activation_fn: Callable = nn.ReLU) -> nn.Sequential:
     """Create a block of fully connected layers with ReLU activations."""
     layers = []

@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 
-from mo_alphazero.networks.shared import mlp_block, init_weights, preprocess_state
+from mo_alphazero.networks.shared import mlp_block, layer_init, preprocess_state
 from typing import Sequence, Callable, Optional
 
 
@@ -40,15 +40,13 @@ class WGAN(nn.Module):
         )
         self.generator = nn.Sequential(
             mlp_block([generator_input_dim, ] + list(generator_hidden_dims), activation_fn=generator_activation_fn),
-            nn.Linear(generator_hidden_dims[-1], generator_output_dim),
+            layer_init(nn.Linear(generator_hidden_dims[-1], generator_output_dim), std=1.0),
         )
         self.policy = nn.Sequential(
             mlp_block([policy_input_dim, ] + list(policy_hidden_dims), activation_fn=policy_activation_fn),
-            nn.Linear(policy_hidden_dims[-1], policy_output_dim),
+            layer_init(nn.Linear(policy_hidden_dims[-1], policy_output_dim), std=0.01),
         )
         self.latent_generator = self._init_latent_generator(latent_space)
-
-        self.apply(init_weights)
 
     def _init_latent_generator(self, latent_space: str):
         if latent_space == 'uniform':
@@ -60,7 +58,7 @@ class WGAN(nn.Module):
 
     def forward_critic(self, vectors: torch.Tensor, state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
         x = preprocess_state(state, accrued_reward)
-        x = torch.cat([x, vectors], dim=-1)
+        x = torch.cat([vectors, x], dim=-1)
         return self.critic(x)
 
     def forward_generator(
