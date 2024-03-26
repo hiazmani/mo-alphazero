@@ -155,7 +155,7 @@ class VecMOAlphaZero(Agent):
                 # Perform update.
                 self.optimiser.zero_grad()
                 loss.backward()
-                grad_norm = self._compute_grad_norm(self.model)
+                grad_norm = self._compute_grad_norm(self.model.parameters())
                 nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip)
                 self.optimiser.step()
 
@@ -171,7 +171,9 @@ class VecMOAlphaZero(Agent):
             train_results_lst.append(train_results)
             self.train_epoch += 1
 
-        chkpt = Checkpoint(models={"model": self.model}, optimisers={"optimiser": self.optimiser})
+        chkpt = Checkpoint(
+            models={"model": self.model.state_dict()},
+            optimisers={"optimiser": self.optimiser.state_dict()})
         self.checkpointer.save_checkpoint(chkpt)
         return train_results_lst
 

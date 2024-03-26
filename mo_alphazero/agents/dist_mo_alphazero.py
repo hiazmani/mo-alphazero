@@ -120,10 +120,11 @@ class DistMOAlphaZero(Agent):
         chkpt = self.checkpointer.load_last_checkpoint()
         if chkpt is None:
             return
-        self.model = chkpt.models['model']
-        self.critic_optimiser = chkpt.optimisers['critic']
-        self.generator_optimiser = chkpt.optimisers['generator']
-        self.policy_optimiser = chkpt.optimisers['policy']
+
+        self.model.load_state_dict(chkpt.models['model'])
+        self.critic_optimiser.load_state_dict(chkpt.optimisers['critic'])
+        self.generator_optimiser.load_state_dict(chkpt.optimisers['generator'])
+        self.policy_optimiser.load_state_dict(chkpt.optimisers['policy'])
 
     def _gradient_penalty(
             self,
@@ -152,7 +153,7 @@ class DistMOAlphaZero(Agent):
             states: torch.Tensor,
             accrued_rewards: torch.Tensor,
             returns: torch.Tensor
-    ) -> torch.Tensor:
+    ) -> tuple[float, float]:
         samples = self.model.forward_generator(states, accrued_rewards, generator=self.torch_generator)
         critic_samples = self.model.forward_critic(samples, states, accrued_rewards)
         critic_returns = self.model.forward_critic(returns, states, accrued_rewards)
@@ -161,27 +162,27 @@ class DistMOAlphaZero(Agent):
         self.critic_optimiser.zero_grad()
         critic_loss.backward()
         self.critic_optimiser.step()
-        return critic_loss
+        return critic_loss.item(), gradient_penalty.item()
 
     def _generator_update(
             self,
             states: torch.Tensor,
             accrued_rewards: torch.Tensor
-    ) -> torch.Tensor:
+    ) -> float:
         samples = self.model.forward_generator(states, accrued_rewards, generator=self.torch_generator)
         critic_samples = self.model.forward_critic(samples, states, accrued_rewards)
         generator_loss = -torch.mean(critic_samples)
         self.generator_optimiser.zero_grad()
         generator_loss.backward()
         self.generator_optimiser.step()
-        return generator_loss
+        return generator_loss.item()
 
     def _policy_update(
             self,
             states: torch.Tensor,
             accrued_rewards: torch.Tensor,
             policies: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+    ) -> tuple[float, float, float]:
         pred_logits = self.model.get_policy(states, accrued_rewards)
         pred_log_policies = pred_logits - pred_logits.logsumexp(dim=1, keepdim=True)
         pred_policies = torch.exp(pred_log_policies)
@@ -189,8 +190,9 @@ class DistMOAlphaZero(Agent):
         entropy_loss = torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
         self.policy_optimiser.zero_grad()
         policy_loss.backward()
+        grad_norm = self._compute_grad_norm(self.model.policy.parameters())
         self.policy_optimiser.step()
-        return policy_loss, entropy_loss
+        return policy_loss.item(), entropy_loss.item(), grad_norm
 
     def train(self) -> list[DistTrainResults]:
         self.model.train()  # Set the model to training mode.
@@ -201,33 +203,36 @@ class DistMOAlphaZero(Agent):
         train_results_lst = []
 
         for epoch in range(self.epochs):  # Do supervised learning epochs.
+            critic_loss = 0
+            gradient_penalty = 0
             for i in range(self.num_critic_updates):
                 states, accrued_rewards, policies, returns = next(iter(dataloader))
-                critic_loss = self._critic_update(states, accrued_rewards, returns)
+                critic_loss, gradient_penalty = self._critic_update(states, accrued_rewards, returns)
+                critic_loss += critic_loss
+                gradient_penalty += gradient_penalty
 
             states, accrued_rewards, policies, returns = next(iter(dataloader))
             generator_loss = self._generator_update(states, accrued_rewards)
-            policy_loss, entropy_loss = self._policy_update(states, accrued_rewards, policies)
+            policy_loss, entropy_loss, policy_grad_norm = self._policy_update(states, accrued_rewards, policies)
 
-            train_results = DistTrainResults(  # TODO: Fix.
+            train_results = DistTrainResults(
                 epoch=self.train_epoch,
-                loss=0.0,
-                critic_loss=0.0,
-                generator_loss=0.0,
-                gradient_penalty=0.0,
-                policy_loss=0.0,
-                entropy_loss=0.0,
-                grad_norm=0.0,
+                critic_loss=critic_loss / self.num_critic_updates,
+                generator_loss=generator_loss,
+                gradient_penalty=gradient_penalty / self.num_critic_updates,
+                policy_loss=policy_loss,
+                entropy_loss=entropy_loss,
+                policy_grad_norm=policy_grad_norm
             )
             train_results_lst.append(train_results)
             self.train_epoch += 1
 
         chkpt = Checkpoint(
-            models={'model': self.model},
+            models={'model': self.model.state_dict()},
             optimisers={
-                'critic': self.critic_optimiser,
-                'generator': self.generator_optimiser,
-                'policy': self.policy_optimiser
+                'critic': self.critic_optimiser.state_dict(),
+                'generator': self.generator_optimiser.state_dict(),
+                'policy': self.policy_optimiser.state_dict()
             }
         )
         self.checkpointer.save_checkpoint(chkpt)

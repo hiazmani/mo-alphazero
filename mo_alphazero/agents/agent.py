@@ -4,7 +4,7 @@ import gymnasium as gym
 import numpy as np
 import torch.nn as nn
 
-from typing import Optional, Sequence
+from typing import Optional, Sequence, Iterator
 from omegaconf import DictConfig, OmegaConf
 from torch.utils.data import DataLoader
 
@@ -141,10 +141,10 @@ class Agent:
         return {**exp_config, **u_config, **net_config, **buffer_config}
 
     @staticmethod
-    def _compute_grad_norm(model: nn.Module) -> float:
+    def _compute_grad_norm(parameters: Iterator[nn.Parameter]) -> float:
         """Compute the gradient norm of the model parameters."""
         total_norm = 0
-        for p in model.parameters():
+        for p in parameters:
             param_norm = p.grad.data.norm(2)
             total_norm += param_norm.item() ** 2
         return total_norm ** (1. / 2)

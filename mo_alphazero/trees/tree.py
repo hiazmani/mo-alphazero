@@ -31,7 +31,7 @@ class Tree:
         """Return the depth of the tree by recursively traversing the tree."""
         return self._tree_depth(self.root)
 
-    def advance(self, action: Action) -> Node:  # TODO: Update accrued reward.
+    def advance(self, action: Action) -> Node:
         """Advance the tree by one step."""
         if action in self.root.children:
             self.root = self.root.children[action]

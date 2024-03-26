@@ -32,8 +32,8 @@ class Transition:
 
 @dataclass
 class Checkpoint:
-    models: dict[str, torch.nn.Module]
-    optimisers: dict[str, torch.optim.Optimizer]
+    models: dict[str, dict]
+    optimisers: dict[str, dict]
 
 
 @dataclass
@@ -57,13 +57,12 @@ class VecTrainResults:
 @dataclass
 class DistTrainResults:
     epoch: int
-    loss: float
     critic_loss: float
     generator_loss: float
     gradient_penalty: float
     policy_loss: float
     entropy_loss: float
-    grad_norm: float
+    policy_grad_norm: float
 
 
 TrainResults = Union[VecTrainResults, DistTrainResults]

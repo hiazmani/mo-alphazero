@@ -67,3 +67,7 @@ class VecNode(Node):
     def compute_q_values(self) -> np.ndarray:
         """Compute the Q-values of the node."""
         return self.children_rewards + self.gamma * self.children_values
+
+    def compute_total_q_values(self) -> np.ndarray:
+        """Compute the total Q-values of the node."""
+        return self.accrued_reward + self.gamma * self.compute_q_values()
