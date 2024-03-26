@@ -1,0 +1,54 @@
+experiment:
+  seed: 1
+  num_workers: 20
+  chunk_size: 20
+  num_train_iters: 100
+  evals: [ mcts, prior, greedy ]
+  eval_episodes: ${..num_episodes}
+
+logger:
+  use_prints: true
+  use_wandb: true
+  wandb_project_name: MO-AlphaZero
+  wandb_entity: null
+  wandb_mode: online
+
+environment:
+  env_id: fishwood-v0
+  gamma: 1.0
+  args:
+    fishproba: 1.0
+    woodproba: 1.0
+
+utility_function:
+  u_name: dp_0.01_0.99
+
+network:
+  network_type: extended_network
+  shared_hidden_dims: [ 128, 128 ]
+  policy_hidden_dims: [ 128, ]
+  value_hidden_dims: [ 128, ]
+  activation: relu
+
+buffer:
+  keep_iters: 5
+  real_frac: 0.5
+  real_frac_decay: 1.0
+
+agent:
+  agent_type: mo_az
+  num_episodes: 10
+  num_rollouts: 1000
+  add_dirichlet_noise: true
+  dirichlet_weight: 2.5
+  puct_coef: 1.0
+  temp: 1.0
+  batch_size: 32
+  epochs: 2
+  lr: 0.0001
+  grad_clip: 1.0
+  v_coef: 0.5
+  e_coef: 0.0
+  device: cpu
+  checkpoint_dir: checkpoints
+  buffer_dir: replay_buffers

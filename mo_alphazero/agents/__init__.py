@@ -1,0 +1,48 @@
+import torch
+import random
+import numpy as np
+
+from omegaconf import DictConfig, OmegaConf
+
+from mo_alphazero.environments import make_env, min_max_vec
+from mo_alphazero.utility import make_u
+from mo_alphazero.agents.vec_mo_alphazero import VecMOAlphaZero
+from mo_alphazero.agents.dist_mo_alphazero import DistMOAlphaZero
+from mo_alphazero.agents.agent import Agent
+
+
+def init_agent(
+        config: DictConfig,
+        seed: int,
+        exp_id: str,
+) -> Agent:
+    """Initialise an MO-AlphaZero agent."""
+    # Seeding
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    random.seed(seed)
+
+    env, num_objectives = make_env(config.environment.env_id, config.environment.gamma, config.environment.args)
+    min_vec, max_vec = min_max_vec(config.environment.env_id)
+    u_func = make_u(config.utility_function.u_name, min_vec, max_vec)
+
+    # Extract parameters and initialise agent.
+    agent_params = OmegaConf.to_container(config.agent, resolve=True)
+    params = {
+        "env": env,
+        "num_objectives": num_objectives,
+        "gamma": config.environment.gamma,
+        "u_func": u_func,
+        "seed": seed,
+        "exp_id": exp_id,
+        "network_config": config.network,
+        "buffer_config": config.buffer,
+        **agent_params,
+    }
+    if config.agent.agent_type == 'mo_az':
+        agent = VecMOAlphaZero(**params)
+    elif config.agent.agent_type == 'dist_mo_az':
+        agent = DistMOAlphaZero(**params)
+    else:
+        raise ValueError(f'Unknown agent type: {config.agent.type}')
+    return agent

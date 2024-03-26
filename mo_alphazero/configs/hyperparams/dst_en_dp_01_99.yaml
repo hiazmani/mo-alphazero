@@ -1,4 +1,5 @@
 experiment:
+  seed: 1
   num_workers: 10
   chunk_size: 20
   num_train_iters: 100
@@ -17,6 +18,9 @@ environment:
   gamma: 1.0
   args: null
 
+utility_function:
+  u_name: dp_0.99_0.01
+
 network:
   network_type: extended_network
   shared_hidden_dims: [ 128, 128 ]
@@ -24,18 +28,17 @@ network:
   value_hidden_dims: [ 128, 64 ]
   activation: relu
 
-utility_function:
-  u_name: dp_0.99_0.01
-
-mo_az:
-  num_episodes: 50
+buffer:
   keep_iters: 5
   real_frac: 0.5
   real_frac_decay: 1.0
+
+agent:
+  agent_type: mo_az
+  num_episodes: 50
   num_rollouts: 500
   add_dirichlet_noise: true
   temp: 1.0
-  reset_tree: true
   batch_size: 64
   epochs: 1
   l2_reg: 1e-4
@@ -43,7 +46,6 @@ mo_az:
   v_coef: 0.5
   e_coef: 0.0
   device: cpu
-  seed: 42
   checkpoint_dir: checkpoints
   buffer_dir: replay_buffers
   hyperparameters:

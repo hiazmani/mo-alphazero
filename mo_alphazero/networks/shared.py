@@ -26,3 +26,8 @@ def mlp_block(hidden_dims: Sequence[int], activation_fn: Callable = nn.ReLU) -> 
             activation_fn()
         ])
     return nn.Sequential(*layers)
+
+
+def preprocess_state(state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
+    """Preprocess the state by concatenating the accrued reward."""
+    return torch.cat([state, accrued_reward], dim=-1)

@@ -1,3 +1,4 @@
+import torch
 import torch.nn as nn
 
 from omegaconf import DictConfig
@@ -18,15 +19,20 @@ def get_activation_fn(activation: str = 'relu') -> Callable:
         raise ValueError(f"Activation function {activation} not supported.")
 
 
-def init_network(obs_dim: int, num_objectives: int, num_actions: int, config: DictConfig) -> nn.Module:
+def init_network(
+        obs_dim: int,
+        num_objectives: int,
+        num_actions: int,
+        generator: torch.Generator,
+        config: DictConfig
+) -> nn.Module:
     """Initialise the network.
 
     Returns:
         nn.Module: The network.
     """
-    activation_fn = get_activation_fn(config.activation)
-
     if config.network_type == 'extended_network':
+        activation_fn = get_activation_fn(config.activation)
         network = ExtendedNetwork(
             obs_dim,
             num_objectives,
@@ -41,8 +47,14 @@ def init_network(obs_dim: int, num_objectives: int, num_actions: int, config: Di
             obs_dim,
             num_objectives,
             num_actions,
-            activation_fn=activation_fn
+            critic_hidden_dims=config.critic_hidden_dims,
+            generator_hidden_dims=config.generator_hidden_dims,
+            policy_hidden_dims=config.policy_hidden_dims,
+            critic_activation_fn=get_activation_fn(config.critic_activation),
+            generator_activation_fn=get_activation_fn(config.generator_activation),
+            policy_activation_fn=get_activation_fn(config.policy_activation),
+            latent_space=config.latent_space,
         )
     else:
-        raise ValueError(f"Network {config.network} not supported.")
+        raise ValueError(f"Network {config.network_type} not supported.")
     return network

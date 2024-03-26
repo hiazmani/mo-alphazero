@@ -2,21 +2,17 @@ import os
 import torch
 import json
 import uuid
-from typing import Optional, Sequence
-from mo_alphazero.custom_types import Vector, RolloutResults
+from typing import Optional
+from mo_alphazero.utils.custom_types import RolloutResults, Checkpoint
 
 
 class Checkpointer:
     def __init__(
             self,
-            model: torch.nn.Module,
-            optimizer: torch.optim.Optimizer,
             exp_id: str,
             checkpoint_dir: str = "checkpoints",
     ):
         """Initialise the checkpointer."""
-        self.model = model
-        self.optimizer = optimizer
         self.exp_id = exp_id
         self.chkpt_dir_name = checkpoint_dir
         self.exp_chkpt_dir = self._get_dir(self.chkpt_dir_name, self.exp_id)
@@ -54,41 +50,37 @@ class Checkpointer:
             self.available_checkpoints = self.get_available_checkpoints()
         return self.curr_chkpt < self.last_checkpoint
 
-    def save_checkpoint(self):
+    def save_checkpoint(self, chkpt: Checkpoint):
         """Save a new checkpoint to a file."""
         new_chkpt = self.curr_chkpt + 1
         chkpt_dir = self._get_dir(self.exp_chkpt_dir, new_chkpt)
         os.makedirs(chkpt_dir, exist_ok=True)
         chkpt_path = os.path.join(chkpt_dir, f'chkpt.pt')
-        chkpt = {
-            'model': self.model.state_dict(),
-            'optimizer': self.optimizer.state_dict(),
-        }
         torch.save(chkpt, chkpt_path)
         self.available_checkpoints.append(new_chkpt)
 
-    def _load_chkpt(self, chkpt_id: int) -> int:
+    def _load_chkpt(self, chkpt_id: int) -> Checkpoint:
         """Load a checkpoint from a file."""
         self.curr_chkpt = chkpt_id
         chkpt_dir = self._get_dir(self.exp_chkpt_dir, chkpt_id, create_dir=False)
+        if not chkpt_dir:
+            raise FileNotFoundError(f'Checkpoint {chkpt_id} does not exist.')
         chkpt_path = os.path.join(chkpt_dir, 'chkpt.pt')
         chkpt = torch.load(chkpt_path)
-        self.model.load_state_dict(chkpt['model'])
-        self.optimizer.load_state_dict(chkpt['optimizer'])
-        return chkpt_id
+        return chkpt
 
-    def load_last_checkpoint(self) -> int:
+    def load_last_checkpoint(self) -> Optional[Checkpoint]:
         """Load the last checkpoint from a file."""
         if self.last_checkpoint == self.curr_chkpt:
-            return self.curr_chkpt
+            return None
         else:
             return self._load_chkpt(self.last_checkpoint)
 
-    def load_checkpoint(self, chkpt_id: int = None) -> int:
+    def load_checkpoint(self, chkpt_id: int = None) -> Optional[Checkpoint]:
         """Load the model from a file."""
         if chkpt_id not in self.available_checkpoints:
             print(f'Checkpoint {chkpt_id} does not exist.')
-            return -1
+            return None
         else:
             return self._load_chkpt(chkpt_id)
 

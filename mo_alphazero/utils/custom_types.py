@@ -31,12 +31,41 @@ class Transition:
 
 
 @dataclass
+class Checkpoint:
+    models: dict[str, torch.nn.Module]
+    optimisers: dict[str, torch.optim.Optimizer]
+
+
+@dataclass
 class RolloutResults:
+    chkpt: int
     num_samples: float
     eu: float
     neu: float
 
 
-TrainResults = dict[str, float]
+@dataclass
+class VecTrainResults:
+    epoch: int
+    loss: float
+    value_loss: float
+    policy_loss: float
+    entropy_loss: float
+    grad_norm: float
+
+
+@dataclass
+class DistTrainResults:
+    epoch: int
+    loss: float
+    critic_loss: float
+    generator_loss: float
+    gradient_penalty: float
+    policy_loss: float
+    entropy_loss: float
+    grad_norm: float
+
+
+TrainResults = Union[VecTrainResults, DistTrainResults]
 Episode = list[Transition]
 PolicyFunc = Callable[[State, Vector], tuple[Policy, Vector]]

@@ -1,22 +1,16 @@
 import argparse
-import random
-import torch
 import uuid
-import math
 import multiprocessing
-import numpy as np
 
 from omegaconf import DictConfig, OmegaConf
-from mo_alphazero.environments import make_env, min_max_vec
-from mo_alphazero.mo_alphazero import MOAlphaZero
-from mo_alphazero.utility import make_u
+from mo_alphazero.agents import init_agent
 from mo_alphazero.experiments.logger import Logger
-from mo_alphazero.custom_types import RolloutResults, TrainResults
+from mo_alphazero.utils.custom_types import RolloutResults, TrainResults
 
 
 def generate_exp_name(config: DictConfig) -> str:
     """Generate the experiment name."""
-    run_name = f"{config.environment.env_id}_{config.utility_function.u_name}_{config.mo_az.seed}"
+    run_name = f"{config.environment.env_id}_{config.utility_function.u_name}_{config.experiment.seed}"
     return run_name
 
 
@@ -32,7 +26,7 @@ def process_results(results: list[RolloutResults]) -> RolloutResults:
         neu += result.neu * result.num_samples
     eu /= num_samples
     neu /= num_samples
-    return RolloutResults(eu=eu, neu=neu, num_samples=num_samples)
+    return RolloutResults(chkpt=results[0].chkpt, eu=eu, neu=neu, num_samples=num_samples)
 
 
 def init_logger(config: DictConfig) -> Logger:
@@ -42,43 +36,20 @@ def init_logger(config: DictConfig) -> Logger:
     return logger
 
 
-def init_agent(config: DictConfig, exp_id: str) -> MOAlphaZero:
-    """Initialise an MO-AlphaZero agent."""
-    # Seeding
-    torch.manual_seed(config.mo_az.seed)
-    np.random.seed(config.mo_az.seed)
-    random.seed(config.mo_az.seed)
-
-    env, num_objectives = make_env(config.environment.env_id, config.environment.gamma, config.environment.args)
-    min_vec, max_vec = min_max_vec(config.environment.env_id)
-    u_func = make_u(config.utility_function.u_name, min_vec, max_vec)
-
-    # Extract parameters and initialise agent.
-    mo_az_params = OmegaConf.to_container(config.mo_az, resolve=True)
-    agent = MOAlphaZero(env=env,
-                        num_objectives=num_objectives,
-                        gamma=config.environment.gamma,
-                        network_config=config.network,
-                        u_func=u_func,
-                        exp_id=exp_id,
-                        **mo_az_params,
-                        )
-    return agent
-
-
 def run_single_worker(config: DictConfig):
     """Run an experiment with a single worker."""
     exp_id = str(uuid.uuid4())
-    agent = init_agent(config, exp_id=exp_id)
+    agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
     logger = init_logger(config)
     logger.init(agent.config())
-    chkpt = agent.checkpointer.load_last_checkpoint()
+    agent.load_last_checkpoint()
 
     for i in range(config.experiment.num_train_iters):
         rollout_results = agent.collect_episodes()
+        logger.log_checkpoint(rollout_results)
         train_results = agent.train()
-        logger.log_checkpoint(chkpt, rollout_results, train_results)
-        chkpt = agent.checkpointer.load_last_checkpoint()
+        logger.log_train(train_results)
+        agent.load_last_checkpoint()
 
     results = {}
     for eval_type in config.experiment.evals:
@@ -89,18 +60,18 @@ def run_single_worker(config: DictConfig):
 def collector_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutResults:
     """Initialise a collector worker to collect episodes until there is enough training data."""
     config, exp_id, job = worker_input
-    total_episodes = config.mo_az.num_episodes
-    num_chunks = math.ceil(total_episodes / config.experiment.chunk_size)
-    config.mo_az.num_episodes = config.experiment.chunk_size
-    agent = init_agent(config, exp_id)
-    chkpt = agent.checkpointer.load_last_checkpoint()
-
-    if job == 'fill':
-        done = lambda: agent.buffer.get_num_chunks(chkpt) >= num_chunks
-    else:
-        done = lambda: agent.checkpointer.new_checkpoint_available(search_disk=True)
-
+    agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
+    agent.load_last_checkpoint()
     res_lst = []
+
+    if job == 'mcts':
+        done = lambda: len(res_lst) >= 1
+    elif job == 'await':
+        agent.num_episodes = config.experiment.chunk_size  # Override the number of iterations to process chunks.
+        done = lambda: agent.checkpointer.new_checkpoint_available(search_disk=True)
+    else:
+        raise ValueError(f'Unknown job: {job}')
+
     while not done():
         res = agent.collect_episodes()
         res_lst.append(res)
@@ -108,15 +79,15 @@ def collector_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutResult
     return process_results(res_lst)
 
 
-def train_worker(worker_input: tuple[DictConfig, str, str]) -> TrainResults:
+def train_worker(worker_input: tuple[DictConfig, str, str]) -> list[TrainResults]:
     """Initialise a trainer worker to train the agent."""
     config, exp_id, job = worker_input
-    agent = init_agent(config, exp_id)
-    agent.checkpointer.load_last_checkpoint()
+    agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
+    agent.load_last_checkpoint()
     return agent.train()
 
 
-def train_or_wait_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutResults | TrainResults:
+def train_or_wait_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutResults | list[TrainResults]:
     """Initialise a trainer worker to train the agent."""
     config, exp_id, job = worker_input
 
@@ -129,14 +100,14 @@ def train_or_wait_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutRe
 def run_multi_worker(config: DictConfig):
     """Run an experiment with multiple workers."""
     exp_id = str(uuid.uuid4())
-    logger_agent = init_agent(config, exp_id=exp_id)
+    logger_agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
     logger = init_logger(config)
     logger.init(logger_agent.config())
-    chkpt = logger_agent.checkpointer.load_last_checkpoint()
+    logger_agent.load_last_checkpoint()
 
-    # Override the number of iterations to process chunks.
-    num_chunks = config.mo_az.num_episodes // config.experiment.num_workers
-    config.mo_az.num_episodes = num_chunks  # Override the number of iterations to match the number of workers.
+    # Override the number of episodes to divide the work among the workers.
+    assigned_episodes = config.agent.num_episodes // config.experiment.num_workers
+    config.agent.num_episodes = assigned_episodes
 
     # Setup worker jobs.
     collect_mcts_inputs = [(config, exp_id, 'mcts') for _ in range(config.experiment.num_workers)]
@@ -147,9 +118,10 @@ def run_multi_worker(config: DictConfig):
         for i in range(config.experiment.num_train_iters):
             rollout_results_lst = pool.map(collector_worker, collect_mcts_inputs)
             rollout_results = process_results(rollout_results_lst)
-            loss_dict = pool.map(train_or_wait_worker, train_inputs)[0]
-            logger.log_checkpoint(chkpt, rollout_results, loss_dict)
-            chkpt = logger_agent.checkpointer.load_last_checkpoint()
+            logger.log_checkpoint(rollout_results)
+            train_results = pool.map(train_or_wait_worker, train_inputs)[0]
+            logger.log_train(train_results)
+            logger_agent.load_last_checkpoint()
 
         results = {}
         for eval_type in config.experiment.evals:
@@ -173,7 +145,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '--config',
         type=str,
-        default='configs/training/dst.yaml',
+        default='configs/training/dst_wgan_dp_01_99.yaml',
         help='The config file for the experiment.'
     )
     parser.add_argument(
@@ -183,7 +155,7 @@ if __name__ == '__main__':
         default=[
             'experiment.num_workers=1',
             'logger.use_wandb=false',
-            'mo_az.num_episodes=50'
+            'agent.num_episodes=5'
         ],
         help='Override parameters from the config file.'
     )

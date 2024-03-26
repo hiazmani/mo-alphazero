@@ -5,7 +5,7 @@ import shutil
 import numpy as np
 
 from torch.utils.data import TensorDataset, ConcatDataset
-from mo_alphazero.custom_types import Sample, Episode
+from mo_alphazero.utils.custom_types import Sample, Episode
 
 
 class ReplayBuffer:
@@ -34,10 +34,10 @@ class ReplayBuffer:
 
     def add(self, episode: Episode):
         """Add a completed trajectory to the buffer with its total reward."""
-        total_reward = np.zeros(self.num_objectives)
+        total_return = np.zeros(self.num_objectives)
         for transition in reversed(episode):
-            total_reward = transition.reward + self.gamma * total_reward
-            value = self.real_frac * total_reward + (1 - self.real_frac) * transition.value
+            total_return = transition.reward + self.gamma * total_return
+            value = self.real_frac * total_return + (1 - self.real_frac) * transition.value
             sample = Sample(
                 state=transition.state,
                 accrued_reward=transition.accrued_reward,

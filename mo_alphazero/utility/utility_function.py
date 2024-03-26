@@ -1,6 +1,6 @@
 import torch
 import numpy as np
-from mo_alphazero.custom_types import Vector
+from mo_alphazero.utils.custom_types import Vector
 from typing import Callable, Union, Optional
 from torch.distributions import Categorical
 
