@@ -26,9 +26,9 @@ network:
   critic_hidden_dims: [ 128, 64 ]
   generator_hidden_dims: [ 128, 64 ]
   policy_hidden_dims: [ 128, 64 ]
-  critic_activation: relu
-  generator_activation: relu
-  policy_activation: relu
+  critic_activation: gelu
+  generator_activation: gelu
+  policy_activation: gelu
   latent_space: normal
 
 buffer:

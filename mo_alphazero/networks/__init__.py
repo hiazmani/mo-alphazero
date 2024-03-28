@@ -15,6 +15,8 @@ def get_activation_fn(activation: str = 'relu') -> Callable:
         return nn.Tanh
     elif activation == 'sigmoid':
         return nn.Sigmoid
+    elif activation == 'gelu':
+        return nn.GELU
     else:
         raise ValueError(f"Activation function {activation} not supported.")
 

@@ -26,7 +26,7 @@ network:
   shared_hidden_dims: [ 128, 64 ]
   policy_hidden_dims: [ 64, ]
   value_hidden_dims: [ 64, ]
-  activation: relu
+  activation: gelu
 
 buffer:
   keep_iters: 5
