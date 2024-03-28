@@ -75,7 +75,7 @@ class Logger:
         """Log the training results."""
         for train_result in train_results:
             log_dict = {f'train/{k}'if k != 'epoch' else k: v for k, v in asdict(train_result).items()}
-            loss_str = [f'{key}: {value:.2f}' for key, value in log_dict.items()]
+            loss_str = [f'{key}: {value:.2f}' for key, value in log_dict.items() if key != 'epoch']
             loss_str = ' | '.join(loss_str)
             self.print_log(f'Epoch {train_result.epoch} | {loss_str}')
             self.wandb_log(log_dict)

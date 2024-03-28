@@ -6,7 +6,6 @@ import torch.nn as nn
 
 from typing import Optional, Sequence, Iterator
 from omegaconf import DictConfig, OmegaConf
-from torch.utils.data import DataLoader
 
 from mo_alphazero.utils.custom_types import (
     State,
@@ -46,13 +45,8 @@ class Agent:
             num_rollouts: int = 1000,
             add_dirichlet_noise: bool = True,
             dirichlet_weight: float = 2.5,
-            temp: float = 1.0,
-            batch_size: int = 32,
             epochs: int = 2,
-            l2_reg: float = 1e-4,
-            grad_clip: float = 1.0,
-            v_coef: float = 0.5,
-            e_coef: float = 0.0,
+            batch_size: int = 32,
             device: str = "cpu",
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
@@ -70,13 +64,8 @@ class Agent:
         self.num_rollouts = num_rollouts
         self.add_dirichlet_noise = add_dirichlet_noise
         self.dirichlet_weight = dirichlet_weight
-        self.temp = temp
-        self.batch_size = batch_size
         self.epochs = epochs
-        self.l2_reg = l2_reg
-        self.grad_clip = grad_clip
-        self.v_coef = v_coef
-        self.e_coef = e_coef
+        self.batch_size = batch_size
         self.device = device
         self.seed = seed
         self.chkpt_dir = checkpoint_dir
@@ -108,9 +97,10 @@ class Agent:
         # Initialise the checkpointer.
         self.checkpointer = Checkpointer(exp_id=exp_id, checkpoint_dir=self.chkpt_dir)
 
-        # Initialise MCTS components.
+        # Initialise agent components.
         self.train_epoch = 0
-        self.mcts_env = env
+        self.mcts_env = None
+        self.model = None
 
     def config(self) -> dict:
         """Get the config of the algorithm."""
@@ -124,13 +114,8 @@ class Agent:
             'num_rollouts': self.num_rollouts,
             'add_dirichlet_noise': self.add_dirichlet_noise,
             'dirichlet_weight': self.dirichlet_weight,
-            'temp': self.temp,
-            'batch_size': self.batch_size,
             'epochs': self.epochs,
-            'l2_reg': self.l2_reg,
-            'grad_clip': self.grad_clip,
-            'v_coef': self.v_coef,
-            'e_coef': self.e_coef,
+            'batch_size': self.batch_size,
             'device': self.device,
             'seed': self.seed,
             'checkpoint_dir': self.chkpt_dir,
@@ -156,15 +141,22 @@ class Agent:
     def train(self) -> list[TrainResults]:
         raise NotImplementedError
 
+    def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Vector, Vector]:
+        raise NotImplementedError
+
     def prior_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
-        raise NotImplementedError
+        """Compute the policy and value using the model."""
+        policy_logprobs, value = self.get_logits_and_value(state, accrued_reward)
+        policy = np.exp(policy_logprobs)
+        policy = policy / np.sum(policy)
+        return policy, value
 
-    def greedy_prior_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
-        raise NotImplementedError
-
-    def _bootstrap(self, reward: Vector, next_state: State, next_accrued_reward: Vector) -> Vector:
-        """Bootstrap the value prediction."""
-        raise NotImplementedError
+    def prior_greedy_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+        policy, value = self.prior_policy(state, accrued_reward)
+        action = np.argmax(policy)
+        greedy_policy = np.zeros(self.num_actions)
+        greedy_policy[action] = 1
+        return greedy_policy, value
 
     def _select(self, current_node: Node) -> tuple[Node, Action, State, Vector, bool, bool, bool]:
         """Select the next node to expand."""
@@ -227,12 +219,7 @@ class Agent:
             accrued_reward = accrued_reward + (self.gamma ** timestep) * reward
             timestep += 1
 
-            if terminated:
-                break
-            elif truncated:
-                transitions[-1].value = self._bootstrap(transitions[-1].reward,
-                                                        state,
-                                                        accrued_reward)
+            if terminated or truncated:
                 break
         return transitions, accrued_reward
 

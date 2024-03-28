@@ -8,22 +8,22 @@ from mo_alphazero.utils.custom_types import Action, Vector
 
 
 class ScalarNode(Node):
-    """A scalar-valued node."""
+    """A vector-valued node."""
 
-    def __init__(self,
-                 parent_action: Action,
-                 state_emb: torch.Tensor,
-                 accrued_reward: Vector,
-                 value: Vector,
-                 children_prior_logits: np.ndarray,
-                 valid_actions: np.ndarray,
-                 parent: Optional[ScalarNode] = None,
-                 num_objectives: int = 2,
-                 gamma: float = 1.0):
+    def __init__(
+            self,
+            parent_action: Action,
+            accrued_reward: Vector,
+            value: Vector,
+            children_prior_logits: np.ndarray,
+            valid_actions: np.ndarray,
+            parent: Optional[ScalarNode] = None,
+            num_objectives: int = 2,
+            gamma: float = 1.0
+    ):
         """Initialize a node."""
         super(ScalarNode, self).__init__(
             parent_action=parent_action,
-            state_emb=state_emb,
             accrued_reward=accrued_reward,
             value=value,
             children_prior_logits=children_prior_logits,
@@ -39,9 +39,8 @@ class ScalarNode(Node):
     def expand(
             self,
             action: Action,
-            next_state_emb: torch.Tensor,
             reward: Vector,
-            value: np.ndarray,
+            value: Vector,
             children_prior_logits: np.ndarray,
             valid_actions: np.ndarray
     ) -> ScalarNode:
@@ -49,7 +48,6 @@ class ScalarNode(Node):
         child_accrued_reward = self.accrued_reward + reward * (self.gamma ** self.depth)
         self.children[action] = ScalarNode(
             parent_action=action,
-            state_emb=next_state_emb,
             accrued_reward=child_accrued_reward,
             value=value,
             children_prior_logits=children_prior_logits,
@@ -61,6 +59,6 @@ class ScalarNode(Node):
         self.children_rewards[action] = reward
         return self.children[action]
 
-    def compute_q_values(self) -> np.ndarray:
+    def compute_total_q_values(self) -> np.ndarray:
         """Compute the Q-values of the node."""
-        return self.children_rewards + self.gamma * self.children_values
+        return self.children_values

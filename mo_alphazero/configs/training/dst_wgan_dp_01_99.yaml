@@ -29,7 +29,7 @@ network:
   critic_activation: relu
   generator_activation: relu
   policy_activation: relu
-  latent_space: uniform
+  latent_space: normal
 
 buffer:
   keep_iters: 5
@@ -40,6 +40,7 @@ agent:
   agent_type: dist_mo_az
   num_episodes: 100
   num_rollouts: 500
+  q_transform: identity
   num_samples: 10
   add_dirichlet_noise: true
   dirichlet_weight: 1.0
@@ -48,14 +49,13 @@ agent:
   num_critic_updates: 5
   grad_lambda: 10.0
   batch_size: 64
-  epochs: 1
+  epochs: 10
   critic_lr: 1e-4
   generator_lr: 1e-4
   policy_lr: 1e-3
-  l2_reg: 1e-4
-  grad_clip: 50.0
-  v_coef: 0.5
-  e_coef: 0.0
+  critic_l2_reg: 1e-4
+  generator_l2_reg: 1e-4
+  policy_l2_reg: 1e-4
   device: cpu
   checkpoint_dir: checkpoints
   buffer_dir: replay_buffers

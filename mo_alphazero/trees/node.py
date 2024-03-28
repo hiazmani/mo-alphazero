@@ -11,7 +11,6 @@ class Node:
     def __init__(
             self,
             parent_action: Action,
-            state_emb: torch.Tensor,
             accrued_reward: Vector,
             value: Any,
             children_prior_logits: np.ndarray,
@@ -23,7 +22,6 @@ class Node:
         """Initialize a node."""
         # Set node attributes.
         self.parent_action = parent_action
-        self.state_emb = state_emb
         self.accrued_reward = accrued_reward
         self.value = value
         self.children_prior_logits = children_prior_logits
@@ -50,7 +48,6 @@ class Node:
     def expand(
             self,
             action: Action,
-            next_state_emb: torch.Tensor,
             reward: Vector,
             value: Any,
             children_prior_logits: np.ndarray,
@@ -59,6 +56,6 @@ class Node:
         """Add a child to the node."""
         raise NotImplementedError
 
-    def compute_q_values(self) -> np.ndarray:
-        """Compute the Q-values of the node."""
+    def compute_total_q_values(self) -> np.ndarray:
+        """Compute the total Q-values of the node."""
         raise NotImplementedError

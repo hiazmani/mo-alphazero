@@ -13,7 +13,6 @@ class VecNode(Node):
     def __init__(
             self,
             parent_action: Action,
-            state_emb: torch.Tensor,
             accrued_reward: Vector,
             value: Vector,
             children_prior_logits: np.ndarray,
@@ -25,7 +24,6 @@ class VecNode(Node):
         """Initialize a node."""
         super(VecNode, self).__init__(
             parent_action=parent_action,
-            state_emb=state_emb,
             accrued_reward=accrued_reward,
             value=value,
             children_prior_logits=children_prior_logits,
@@ -42,7 +40,6 @@ class VecNode(Node):
     def expand(
             self,
             action: Action,
-            next_state_emb: torch.Tensor,
             reward: Vector,
             value: Vector,
             children_prior_logits: np.ndarray,
@@ -52,7 +49,6 @@ class VecNode(Node):
         child_accrued_reward = self.accrued_reward + reward * (self.gamma ** self.depth)
         self.children[action] = VecNode(
             parent_action=action,
-            state_emb=next_state_emb,
             accrued_reward=child_accrued_reward,
             value=value,
             children_prior_logits=children_prior_logits,
@@ -64,10 +60,10 @@ class VecNode(Node):
         self.children_rewards[action] = reward
         return self.children[action]
 
-    def compute_q_values(self) -> np.ndarray:
+    def _compute_q_values(self) -> np.ndarray:
         """Compute the Q-values of the node."""
         return self.children_rewards + self.gamma * self.children_values
 
     def compute_total_q_values(self) -> np.ndarray:
         """Compute the total Q-values of the node."""
-        return self.accrued_reward + self.gamma * self.compute_q_values()
+        return self.accrued_reward + self.gamma * self._compute_q_values()
