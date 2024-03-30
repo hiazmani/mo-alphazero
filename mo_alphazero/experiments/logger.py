@@ -1,4 +1,6 @@
 import wandb
+import numpy as np
+
 from dataclasses import asdict
 from typing import Optional
 from mo_alphazero.utils.custom_types import RolloutResults, TrainResults
@@ -8,6 +10,7 @@ class Logger:
     def __init__(
             self,
             use_prints: bool = False,
+            decimals: int = 2,
             use_wandb: bool = False,
             exp_name: str = "MO-AlphaZero",
             wandb_project_name: str = "MO-AlphaZero",
@@ -15,6 +18,7 @@ class Logger:
             wandb_mode: str = "online",
     ):
         self.use_prints = use_prints
+        self.decimals = decimals
         self.use_wandb = use_wandb
         self.exp_name = exp_name
         self.wandb_project_name = wandb_project_name
@@ -74,10 +78,22 @@ class Logger:
     def log_train(self, train_results: list[TrainResults]):
         """Log the training results."""
         for train_result in train_results:
-            log_dict = {f'train/{k}'if k != 'epoch' else k: v for k, v in asdict(train_result).items()}
-            loss_str = [f'{key}: {value:.2f}' for key, value in log_dict.items() if key != 'epoch']
-            loss_str = ' | '.join(loss_str)
-            self.print_log(f'Epoch {train_result.epoch} | {loss_str}')
+            log_dict = {}
+            log_str = []
+
+            for key, value in asdict(train_result).items():
+                if key == 'epoch':
+                    log_dict[key] = value
+                else:
+                    log_dict[f'train/{key}'] = value
+                    if isinstance(value, float):
+                        value = round(value, self.decimals)
+                    else:
+                        value = str(np.around(value, decimals=self.decimals))
+                    log_str.append(f'{key}: {value}')
+
+            log_str = ' | '.join(log_str)
+            self.print_log(f'Epoch {train_result.epoch} | {log_str}')
             self.wandb_log(log_dict)
 
     def log_checkpoint(self, rollout_results: RolloutResults):

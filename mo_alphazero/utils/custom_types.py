@@ -47,6 +47,19 @@ class RolloutResults:
 @dataclass
 class VecTrainResults:
     epoch: int
+    u0: float
+    v0: np.ndarray
+    loss: float
+    value_loss: float
+    policy_loss: float
+    entropy_loss: float
+    grad_norm: float
+
+
+@dataclass
+class ScalarTrainResults:
+    epoch: int
+    u0: float
     loss: float
     value_loss: float
     policy_loss: float
@@ -57,6 +70,7 @@ class VecTrainResults:
 @dataclass
 class DistTrainResults:
     epoch: int
+    u0: float
     critic_loss: float
     generator_loss: float
     gradient_penalty: float

@@ -13,6 +13,7 @@ class ExtendedNetwork(nn.Module):
             obs_dim: int,
             num_objectives: int,
             num_actions: int,
+            predict_vector: bool = True,
             shared_hidden_dims: Sequence[int] = (64, 64),
             policy_hidden_dims: Sequence[int] = (64,),
             value_hidden_dims: Sequence[int] = (64,),
@@ -21,6 +22,8 @@ class ExtendedNetwork(nn.Module):
         super(ExtendedNetwork, self).__init__()
 
         self.aug_obs_dim = obs_dim + num_objectives
+        self.output_dim = num_objectives if predict_vector else 1
+
         self.shared_layers = mlp_block([self.aug_obs_dim, ] + list(shared_hidden_dims), activation_fn=activation_fn)
 
         self.policy_head = nn.Sequential(
@@ -30,7 +33,7 @@ class ExtendedNetwork(nn.Module):
 
         self.value_head = nn.Sequential(
             mlp_block(value_hidden_dims, activation_fn=activation_fn),
-            layer_init(nn.Linear(value_hidden_dims[-1], num_objectives), std=1.0)
+            layer_init(nn.Linear(value_hidden_dims[-1], self.output_dim), std=1.0)
         )
 
     def get_policy(self, state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
@@ -43,10 +46,10 @@ class ExtendedNetwork(nn.Module):
         """Get the value from a state."""
         x = preprocess_state(state, accrued_reward)
         x = self.shared_layers(x)
-        return self.value_head(x)
+        return self.value_head(x).squeeze()
 
     def forward(self, state: torch.Tensor, accrued_reward: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Get the policy and value from a state."""
         x = preprocess_state(state, accrued_reward)
         x = self.shared_layers(x)
-        return self.policy_head(x), self.value_head(x)
+        return self.policy_head(x), self.value_head(x).squeeze()

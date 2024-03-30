@@ -4,7 +4,7 @@ import gymnasium as gym
 import numpy as np
 import torch.nn as nn
 
-from typing import Optional, Sequence, Iterator
+from typing import Optional, Sequence, Iterator, Any
 from omegaconf import DictConfig, OmegaConf
 
 from mo_alphazero.utils.custom_types import (
@@ -144,6 +144,9 @@ class Agent:
     def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Vector, Vector]:
         raise NotImplementedError
 
+    def policy_expected_utility(self) -> tuple[float, Any]:
+        raise NotImplementedError
+
     def prior_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
         """Compute the policy and value using the model."""
         policy_logprobs, value = self.get_logits_and_value(state, accrued_reward)
@@ -236,6 +239,9 @@ class Agent:
         )
         return results
 
+    def _add_to_buffer(self, episode: Episode, total_return: Vector):
+        raise NotImplementedError
+
     def collect_episodes(self) -> RolloutResults:
         """Collect episodes using MCTS."""
         self.model.eval()  # Set the model to evaluation mode.
@@ -244,7 +250,7 @@ class Agent:
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
                 episode_transitions, total_return = self._collect_episode(get_policy_and_value=self.mcts_policy)
-                self.buffer.add(episode_transitions)
+                self._add_to_buffer(episode_transitions, total_return)
                 total_returns.append(total_return)
 
         self.buffer.save_to_tensor_dataset(self.checkpointer.curr_chkpt)

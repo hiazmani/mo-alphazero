@@ -25,7 +25,6 @@ def init_network(
         obs_dim: int,
         num_objectives: int,
         num_actions: int,
-        generator: torch.Generator,
         config: DictConfig
 ) -> nn.Module:
     """Initialise the network.
@@ -39,6 +38,7 @@ def init_network(
             obs_dim,
             num_objectives,
             num_actions,
+            predict_vector=config.predict_vector,
             shared_hidden_dims=config.shared_hidden_dims,
             policy_hidden_dims=config.policy_hidden_dims,
             value_hidden_dims=config.value_hidden_dims,

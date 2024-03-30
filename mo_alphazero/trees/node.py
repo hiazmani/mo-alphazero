@@ -15,7 +15,7 @@ class Node:
             value: Any,
             children_prior_logits: np.ndarray,
             valid_actions: np.ndarray,
-            parent: Optional[Node] = None,
+            parent: Optional[Node],
             num_objectives: int = 2,
             gamma: float = 1.0
     ):

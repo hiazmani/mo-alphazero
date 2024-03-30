@@ -32,8 +32,8 @@ network:
   latent_space: normal
 
 buffer:
-  keep_iters: 5
-  real_frac: 1.0  # This is important for WGAN to learn from the real distribution.
+  keep_iters: 1
+  real_frac: 1.0  # Critical for WGAN since node values are scalar but we need to learn a vector distribution.
   real_frac_decay: 1.0
 
 agent:
@@ -49,7 +49,10 @@ agent:
   num_critic_updates: 5
   grad_lambda: 10.0
   batch_size: 64
-  epochs: 10
+  epochs: 2
+  wgan_epochs: 100
+  critic_updates: 5
+  generator_updates: 1
   critic_lr: 1e-4
   generator_lr: 1e-4
   policy_lr: 1e-3

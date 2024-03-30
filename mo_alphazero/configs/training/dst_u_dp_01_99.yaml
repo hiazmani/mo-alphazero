@@ -23,18 +23,19 @@ utility_function:
 
 network:
   network_type: extended_network
+  predict_vector: false
   shared_hidden_dims: [ 128, 64 ]
   policy_hidden_dims: [ 64, ]
   value_hidden_dims: [ 64, ]
   activation: gelu
 
 buffer:
-  keep_iters: 5
-  real_frac: 0.5
+  keep_iters: 1
+  real_frac: 1.0
   real_frac_decay: 1.0
 
 agent:
-  agent_type: mo_az
+  agent_type: scalar_mo_az
   num_episodes: 100
   num_rollouts: 500
   q_transform: identity
@@ -46,7 +47,7 @@ agent:
   epochs: 2
   lr: 1e-3
   l2_reg: 1e-4
-  grad_clip: 50.0
+  grad_clip: 500.0
   v_coef: 0.5
   e_coef: 0.0
   device: cpu

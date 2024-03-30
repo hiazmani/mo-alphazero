@@ -145,7 +145,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '--config',
         type=str,
-        default='configs/training/dst_wgan_dp_01_99.yaml',
+        default='configs/training/dst_u_dp_01_99.yaml',
         help='The config file for the experiment.'
     )
     parser.add_argument(

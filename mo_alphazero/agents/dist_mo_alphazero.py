@@ -2,11 +2,11 @@ import torch
 import gymnasium as gym
 import numpy as np
 
-from typing import Optional
+from typing import Optional, Any
 from omegaconf import DictConfig
 from torch.utils.data import DataLoader
 
-from mo_alphazero.utils.custom_types import State, Vector, DistTrainResults, Checkpoint, Policy
+from mo_alphazero.utils.custom_types import State, Vector, DistTrainResults, Checkpoint, Policy, Episode
 from mo_alphazero.agents.mo_alphazero import MOAlphaZero
 from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.trees.scalar_node import ScalarNode
@@ -34,8 +34,11 @@ class DistMOAlphaZero(MOAlphaZero):  # TODO make alphazero and gumbelzero agent 
             temp: float = 1.0,
             num_critic_updates: int = 5,
             grad_lambda: float = 10.0,
-            batch_size: int = 32,
             epochs: int = 2,
+            wgan_epochs: int = 100,
+            critic_updates: int = 5,
+            generator_updates: int = 1,
+            batch_size: int = 32,
             critic_lr: float = 0.0001,
             generator_lr: float = 0.0001,
             policy_lr: float = 0.0001,
@@ -74,6 +77,9 @@ class DistMOAlphaZero(MOAlphaZero):  # TODO make alphazero and gumbelzero agent 
         )
 
         # Algorithm specific parameters.
+        self.wgan_epochs = wgan_epochs
+        self.critic_updates = critic_updates
+        self.generator_updates = generator_updates
         self.critic_lr = critic_lr
         self.generator_lr = generator_lr
         self.policy_lr = policy_lr
@@ -89,7 +95,6 @@ class DistMOAlphaZero(MOAlphaZero):  # TODO make alphazero and gumbelzero agent 
             obs_dim=self.obs_dim,
             num_objectives=self.num_objectives,
             num_actions=self.num_actions,
-            generator=self.torch_generator,
             config=network_config
         )
         self.critic_optimiser = torch.optim.Adam(
@@ -113,6 +118,9 @@ class DistMOAlphaZero(MOAlphaZero):  # TODO make alphazero and gumbelzero agent 
         config = super(DistMOAlphaZero, self).config()
         return {
             **config,
+            "wgan_epochs": self.wgan_epochs,
+            "critic_updates": self.critic_updates,
+            "generator_updates": self.generator_updates,
             "critic_lr": self.critic_lr,
             "generator_lr": self.generator_lr,
             "policy_lr": self.policy_lr,
@@ -213,23 +221,30 @@ class DistMOAlphaZero(MOAlphaZero):  # TODO make alphazero and gumbelzero agent 
         train_results_lst = []
 
         for epoch in range(self.epochs):  # Do supervised learning epochs.
-            total_critic_loss = 0
-            total_gradient_penalty = 0
-            for i in range(self.num_critic_updates):
-                states, accrued_rewards, policies, returns = next(iter(dataloader))
-                critic_loss, gradient_penalty = self._critic_update(states, accrued_rewards, returns)
-                total_critic_loss += critic_loss
-                total_gradient_penalty += gradient_penalty
+            critic_loss = 0
+            generator_loss = 0
+            gradient_penalty = 0
+            policy_loss = 0
+            entropy_loss = 0
+            policy_grad_norm = 0
 
-            states, accrued_rewards, policies, returns = next(iter(dataloader))
-            generator_loss = self._generator_update(states, accrued_rewards)
-            policy_loss, entropy_loss, policy_grad_norm = self._policy_update(states, accrued_rewards, policies)
+            for _ in range(self.wgan_epochs):  # We only collect the loss metrics from the last WGAN epoch.
+                for i in range(self.num_critic_updates):
+                    states, accrued_rewards, policies, returns = next(iter(dataloader))
+                    critic_loss, gradient_penalty = self._critic_update(states, accrued_rewards, returns)
+
+                states, accrued_rewards, policies, returns = next(iter(dataloader))
+                generator_loss = self._generator_update(states, accrued_rewards)
+
+            for states, accrued_rewards, policies, returns in dataloader:
+                policy_loss, entropy_loss, policy_grad_norm = self._policy_update(states, accrued_rewards, policies)
 
             train_results = DistTrainResults(
                 epoch=self.train_epoch,
-                critic_loss=total_critic_loss / self.num_critic_updates,
+                u0=self.policy_expected_utility()[0],
+                critic_loss=critic_loss,
                 generator_loss=generator_loss,
-                gradient_penalty=total_gradient_penalty / self.num_critic_updates,
+                gradient_penalty=gradient_penalty,
                 policy_loss=policy_loss,
                 entropy_loss=entropy_loss,
                 policy_grad_norm=policy_grad_norm
@@ -252,31 +267,32 @@ class DistMOAlphaZero(MOAlphaZero):  # TODO make alphazero and gumbelzero agent 
         """Get the logits and value of a state."""
         tensor_state = torch.tensor(state, dtype=torch.float32)
         tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
-        policy_logits, future_returns = self.model(
+        policy_logits, total_returns = self.model(
             tensor_state,
             tensor_ar,
             num_samples=self.num_samples,
             generator=self.torch_generator
         )
-        total_returns = accrued_reward + self.gamma * future_returns.to("cpu").detach().numpy()
-        expected_utility = self.u_func.from_returns(total_returns)
+        expected_utility = self.u_func.from_returns(total_returns.to("cpu").detach().numpy())
         return policy_logits.to("cpu").detach().numpy(), expected_utility
+
+    def policy_expected_utility(self) -> tuple[float, Any]:
+        """Compute the expected utility of the current policy."""
+        state, accrued_reward, _ = self._reset_env()
+        _, u0 = self.get_logits_and_value(state, accrued_reward)
+        return float(u0), None
 
     def _calc_q_utilities(self, current_node: ScalarNode, normalise: bool = False) -> np.ndarray:
         """Compute the Q utilities of the node."""
         return current_node.compute_total_q_values()
 
-    def _backup(self, current_node: ScalarNode):
-        """Perform the backup step of AlphaZero. This mimics the backup as implemented in MCTX."""
-        total_ret = current_node.value  # Total return of the current trajectory.
-        while current_node.parent is not None:
-            parent_node = current_node.parent  # Parent node.
-            parent_action = current_node.parent_action  # Parent action.
-            parent_node.children_visits[parent_action] += 1  # Update visits.
-            parent_visits = np.sum(parent_node.children_visits)  # Number of total visits to the parent node.
-            parent_node.children_values[parent_action] = current_node.value  # Update the value of the child node.
-            parent_node.value = parent_node.value + (total_ret - parent_node.value) / parent_visits  # Parent update.
-            current_node = parent_node  # Update current node.
+    def _terminal_node_value(self, total_reward: Vector) -> Vector:
+        """Compute the value of a terminal node."""
+        return self.u_func(total_reward)
+
+    def _add_to_buffer(self, episode: Episode, total_return: Vector):
+        """Add the episode to the replay buffer."""
+        self.buffer.add(episode, total_return)
 
     def _init_root_node(
             self,

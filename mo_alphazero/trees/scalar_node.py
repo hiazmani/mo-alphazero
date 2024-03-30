@@ -1,5 +1,4 @@
 from __future__ import annotations
-import torch
 import numpy as np
 
 from typing import Optional, Dict
@@ -17,7 +16,7 @@ class ScalarNode(Node):
             value: Vector,
             children_prior_logits: np.ndarray,
             valid_actions: np.ndarray,
-            parent: Optional[ScalarNode] = None,
+            parent: Optional[ScalarNode],
             num_objectives: int = 2,
             gamma: float = 1.0
     ):
@@ -45,6 +44,8 @@ class ScalarNode(Node):
             valid_actions: np.ndarray
     ) -> ScalarNode:
         """Add a child to the node."""
+        assert value.shape == (), "Value must be a scalar."
+
         child_accrued_reward = self.accrued_reward + reward * (self.gamma ** self.depth)
         self.children[action] = ScalarNode(
             parent_action=action,

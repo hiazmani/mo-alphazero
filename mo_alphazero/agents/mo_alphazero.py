@@ -101,6 +101,9 @@ class MOAlphaZero(Agent):
             "temp": self.temp,
         }
 
+    def _calc_q_utilities(self, current_node: Node, normalise: bool = False) -> np.ndarray:
+        raise NotImplementedError
+
     def _muzero_q_utilities(self, current_node: Node) -> np.ndarray:
         """Compute the Q-values using the Muzero transformation. This mimics the implementation in MCTX."""
         visit_counts = current_node.children_visits
@@ -137,6 +140,10 @@ class MOAlphaZero(Agent):
                 break
         return current_node, action, next_state, reward, terminated, truncated, to_expand
 
+    def _terminal_node_value(self, total_reward: Vector) -> Vector:
+        """Compute the value of a terminal node."""
+        raise NotImplementedError
+
     def _expand(
             self,
             current_node: Node,
@@ -150,7 +157,7 @@ class MOAlphaZero(Agent):
         accrued_reward = current_node.accrued_reward + reward * (self.gamma ** current_node.depth)
         if terminated:
             prior_logits = np.zeros(self.num_actions)
-            value = self.u_func(current_node.accrued_reward)
+            value = self._terminal_node_value(accrued_reward)
         else:
             prior_logits, value = self.get_logits_and_value(next_state, accrued_reward)
 
@@ -163,6 +170,18 @@ class MOAlphaZero(Agent):
             valid_actions=valid_actions
         )
         return current_node
+
+    def _backup(self, current_node: Node):
+        """Perform the backup step of AlphaZero. This mimics the backup as implemented in MCTX."""
+        total_ret = current_node.value
+        while current_node.parent is not None:
+            parent_node = current_node.parent  # Parent node.
+            parent_action = current_node.parent_action  # Parent action.
+            parent_node.children_visits[parent_action] += 1  # Update visits.
+            parent_visits = np.sum(parent_node.children_visits)  # Number of total visits to the parent node.
+            parent_node.children_values[parent_action] = current_node.value  # Update the value of the child node.
+            parent_node.value = parent_node.value + (total_ret - parent_node.value) / parent_visits  # Parent update.
+            current_node = parent_node  # Update node.
 
     def _init_root_node(
             self,

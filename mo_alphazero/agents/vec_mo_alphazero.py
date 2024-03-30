@@ -4,11 +4,11 @@ import numpy as np
 import torch.nn as nn
 import torch.nn.functional as F
 
-from typing import Optional
+from typing import Optional, Any
 from omegaconf import DictConfig
 from torch.utils.data import DataLoader
 
-from mo_alphazero.utils.custom_types import State, Vector, Policy, VecTrainResults, Checkpoint
+from mo_alphazero.utils.custom_types import State, Vector, Policy, VecTrainResults, Checkpoint, Episode
 from mo_alphazero.agents.mo_alphazero import MOAlphaZero
 from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.trees.vec_node import VecNode
@@ -16,7 +16,7 @@ from mo_alphazero.networks import init_network
 
 
 class VecMOAlphaZero(MOAlphaZero):
-    """A multi-objective AlphaZero agent that uses a distributional critic."""
+    """A multi-objective AlphaZero agent that uses an extended network and predicts expected vectors."""
 
     def __init__(
             self,
@@ -83,7 +83,6 @@ class VecMOAlphaZero(MOAlphaZero):
             obs_dim=self.obs_dim,
             num_objectives=self.num_objectives,
             num_actions=self.num_actions,
-            generator=self.torch_generator,
             config=network_config
         )
         self.optimiser = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=l2_reg)
@@ -93,6 +92,7 @@ class VecMOAlphaZero(MOAlphaZero):
         config = super(VecMOAlphaZero, self).config()
         return {
             **config,
+            "epochs": self.epochs,
             "lr": self.lr,
             "l2_reg": self.l2_reg,
             "grad_clip": self.grad_clip,
@@ -151,7 +151,13 @@ class VecMOAlphaZero(MOAlphaZero):
                 log_dict["grad_norm"] += grad_norm
 
             log_dict = {k: v / num_batches for k, v in log_dict.items()}  # Average the losses over the minibatches.
-            train_results = VecTrainResults(epoch=self.train_epoch, **log_dict)
+            u0, v0 = self.policy_expected_utility()
+            train_results = VecTrainResults(
+                epoch=self.train_epoch,
+                u0=u0,
+                v0=v0,
+                **log_dict
+            )
             train_results_lst.append(train_results)
             self.train_epoch += 1
 
@@ -162,10 +168,18 @@ class VecMOAlphaZero(MOAlphaZero):
         return train_results_lst
 
     def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+        """Get the policy logits and value of the state."""
         tensor_state = torch.tensor(state, dtype=torch.float32)
         tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
         policy_logprobs, value = self.model(tensor_state, tensor_ar)
         return policy_logprobs.to("cpu").detach().numpy(), value.to("cpu").detach().numpy()
+
+    def policy_expected_utility(self) -> tuple[float, Any]:
+        """Compute the expected utility of the current policy."""
+        state, accrued_reward, _ = self._reset_env()
+        _, value = self.get_logits_and_value(state, accrued_reward)
+        u0 = self.u_func(value)
+        return float(u0), value
 
     def _calc_q_utilities(self, current_node: VecNode, normalise: bool = False) -> np.ndarray:
         """Compute the Q utilities of the node."""
@@ -173,19 +187,13 @@ class VecMOAlphaZero(MOAlphaZero):
         q_utilities = self.u_func(q_values, normalise=normalise)
         return q_utilities
 
-    def _backup(self, current_node: VecNode):
-        """Perform the backup step of AlphaZero. This mimics the backup as implemented in MCTX."""
-        total_ret = np.zeros(self.num_objectives)
-        while current_node.parent is not None:
-            parent_node = current_node.parent  # Parent node.
-            parent_action = current_node.parent_action  # Parent action.
-            parent_node.children_visits[parent_action] += 1  # Update visits.
-            child_reward = parent_node.children_rewards[parent_action]  # Reward for taking the parent action.
-            parent_visits = np.sum(parent_node.children_visits)  # Number of total visits to the parent node.
-            parent_node.children_values[parent_action] = current_node.value  # Update the value of the child node.
-            total_ret = child_reward + self.gamma * total_ret  # Compute total return of the current trajectory.
-            parent_node.value = parent_node.value + (total_ret - parent_node.value) / parent_visits  # Parent update.
-            current_node = parent_node  # Update node.
+    def _terminal_node_value(self, total_reward: Vector) -> Vector:
+        """Compute the value of a terminal node."""
+        return total_reward
+
+    def _add_to_buffer(self, episode: Episode, total_return: Vector):
+        """Add the episode to the replay buffer."""
+        self.buffer.add(episode, total_return)
 
     def _init_root_node(
             self,

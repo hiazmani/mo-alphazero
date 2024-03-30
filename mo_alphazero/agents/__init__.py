@@ -8,6 +8,7 @@ from mo_alphazero.environments import make_env, min_max_vec
 from mo_alphazero.utility import make_u
 from mo_alphazero.agents.vec_mo_alphazero import VecMOAlphaZero
 from mo_alphazero.agents.dist_mo_alphazero import DistMOAlphaZero
+from mo_alphazero.agents.scalar_mo_alphazero import ScalarMOAlphaZero
 from mo_alphazero.agents.agent import Agent
 
 
@@ -39,8 +40,10 @@ def init_agent(
         "buffer_config": config.buffer,
         **agent_params,
     }
-    if config.agent.agent_type == 'mo_az':
+    if config.agent.agent_type == 'vec_mo_az':
         agent = VecMOAlphaZero(**params)
+    elif config.agent.agent_type == 'scalar_mo_az':
+        agent = ScalarMOAlphaZero(**params)
     elif config.agent.agent_type == 'dist_mo_az':
         agent = DistMOAlphaZero(**params)
     else:

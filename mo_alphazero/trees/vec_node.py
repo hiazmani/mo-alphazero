@@ -1,5 +1,4 @@
 from __future__ import annotations
-import torch
 import numpy as np
 
 from typing import Optional, Dict
@@ -17,7 +16,7 @@ class VecNode(Node):
             value: Vector,
             children_prior_logits: np.ndarray,
             valid_actions: np.ndarray,
-            parent: Optional[VecNode] = None,
+            parent: Optional[VecNode],
             num_objectives: int = 2,
             gamma: float = 1.0
     ):
@@ -33,7 +32,6 @@ class VecNode(Node):
             gamma=gamma
         )
 
-        self.parent = parent
         self.children: Dict[Action, VecNode] = {}
         self.children_values = np.full((self.num_children, num_objectives), self.value)
 
@@ -46,6 +44,8 @@ class VecNode(Node):
             valid_actions: np.ndarray
     ) -> VecNode:
         """Add a child to the node."""
+        assert value.shape == (self.num_objectives, ), "Value must be a vector."
+
         child_accrued_reward = self.accrued_reward + reward * (self.gamma ** self.depth)
         self.children[action] = VecNode(
             parent_action=action,
@@ -60,10 +60,6 @@ class VecNode(Node):
         self.children_rewards[action] = reward
         return self.children[action]
 
-    def _compute_q_values(self) -> np.ndarray:
-        """Compute the Q-values of the node."""
-        return self.children_rewards + self.gamma * self.children_values
-
     def compute_total_q_values(self) -> np.ndarray:
         """Compute the total Q-values of the node."""
-        return self.accrued_reward + self.gamma * self._compute_q_values()
+        return self.children_values
