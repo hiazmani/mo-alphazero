@@ -44,7 +44,7 @@ class ScalarMOAlphaZero(MOAlphaZero):
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            agent_type: str = "mo_az",
+            agent_type: str = "scalar_mo_az",
             exp_id: Optional[str] = None,
     ):
         super(ScalarMOAlphaZero, self).__init__(
@@ -107,6 +107,12 @@ class ScalarMOAlphaZero(MOAlphaZero):
         self.model.load_state_dict(chkpt.models["model"])
         self.optimiser.load_state_dict(chkpt.optimisers["optimiser"])
 
+    def save_checkpoint(self):
+        chkpt = Checkpoint(
+            models={"model": self.model.state_dict()},
+            optimisers={"optimiser": self.optimiser.state_dict()})
+        self.checkpointer.save_checkpoint(chkpt)
+
     def train(self) -> list[ScalarTrainResults]:
         """Train the model from a dataset of MCTS trajectories."""
         self.model.train()  # Set the model to training mode.
@@ -159,10 +165,7 @@ class ScalarMOAlphaZero(MOAlphaZero):
             train_results_lst.append(train_results)
             self.train_epoch += 1
 
-        chkpt = Checkpoint(
-            models={"model": self.model.state_dict()},
-            optimisers={"optimiser": self.optimiser.state_dict()})
-        self.checkpointer.save_checkpoint(chkpt)
+        self.save_checkpoint()
         return train_results_lst
 
     def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
@@ -178,9 +181,9 @@ class ScalarMOAlphaZero(MOAlphaZero):
         _, u0 = self.get_logits_and_value(state, accrued_reward)
         return float(u0), None
 
-    def _calc_q_utilities(self, current_node: ScalarNode, normalise: bool = False) -> np.ndarray:
-        """Compute the Q utilities of the node."""
-        return current_node.compute_total_q_values()
+    def _raw_utilities(self, x: np.ndarray, normalise: bool = False) -> np.ndarray:
+        """Compute the raw utilities."""
+        return x
 
     def _terminal_node_value(self, total_reward: Vector) -> Vector:
         """Compute the value of a terminal node."""

@@ -9,6 +9,7 @@ from mo_alphazero.utility import make_u
 from mo_alphazero.agents.vec_mo_alphazero import VecMOAlphaZero
 from mo_alphazero.agents.dist_mo_alphazero import DistMOAlphaZero
 from mo_alphazero.agents.scalar_mo_alphazero import ScalarMOAlphaZero
+from mo_alphazero.agents.scalar_mo_gumbelzero import ScalarMOGumbelZero
 from mo_alphazero.agents.agent import Agent
 
 
@@ -44,6 +45,8 @@ def init_agent(
         agent = VecMOAlphaZero(**params)
     elif config.agent.agent_type == 'scalar_mo_az':
         agent = ScalarMOAlphaZero(**params)
+    elif config.agent.agent_type == 'scalar_mo_gumbel':
+        agent = ScalarMOGumbelZero(**params)
     elif config.agent.agent_type == 'dist_mo_az':
         agent = DistMOAlphaZero(**params)
     else:

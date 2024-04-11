@@ -4,7 +4,7 @@ import gymnasium as gym
 import numpy as np
 import torch.nn as nn
 
-from typing import Optional, Sequence, Iterator, Any
+from typing import Optional, Sequence, Iterator, Any, Callable
 from omegaconf import DictConfig, OmegaConf
 
 from mo_alphazero.utils.custom_types import (
@@ -21,7 +21,7 @@ from mo_alphazero.utils.custom_types import (
 from mo_alphazero.experiments.checkpointer import Checkpointer
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.utility.utility_function import UtilityFunction
-from mo_alphazero.trees.tree import Node
+from mo_alphazero.trees.tree import Tree, Node
 
 """
 WARNING: This code relies critically on deepcopy to make an exact copy of the environment at its current state. However,
@@ -43,15 +43,17 @@ class Agent:
             buffer_config: DictConfig,
             num_episodes: int = 50,
             num_rollouts: int = 1000,
+            q_transform: str = "identity",
             add_dirichlet_noise: bool = True,
             dirichlet_weight: float = 2.5,
+            temp: float = 1.0,
             epochs: int = 2,
             batch_size: int = 32,
             device: str = "cpu",
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            agent_type: str = "mo_az",
+            agent_type: str = "agent",
             exp_id: Optional[str] = None,
     ):
         self.env = env
@@ -62,8 +64,10 @@ class Agent:
         self.buffer_config = buffer_config
         self.num_episodes = num_episodes
         self.num_rollouts = num_rollouts
+        self.q_transform = q_transform
         self.add_dirichlet_noise = add_dirichlet_noise
         self.dirichlet_weight = dirichlet_weight
+        self.temp = temp
         self.epochs = epochs
         self.batch_size = batch_size
         self.device = device
@@ -98,8 +102,10 @@ class Agent:
         self.checkpointer = Checkpointer(exp_id=exp_id, checkpoint_dir=self.chkpt_dir)
 
         # Initialise agent components.
+        self.calc_q_utilities = self._init_q_transform()
         self.train_epoch = 0
         self.mcts_env = None
+        self.tree = None
         self.model = None
 
     def config(self) -> dict:
@@ -112,8 +118,10 @@ class Agent:
             'gamma': self.gamma,
             'num_episodes': self.num_episodes,
             'num_rollouts': self.num_rollouts,
+            'q_transform': self.q_transform,
             'add_dirichlet_noise': self.add_dirichlet_noise,
             'dirichlet_weight': self.dirichlet_weight,
+            'temp': self.temp,
             'epochs': self.epochs,
             'batch_size': self.batch_size,
             'device': self.device,
@@ -138,8 +146,56 @@ class Agent:
         """Load the last checkpoint."""
         raise NotImplementedError
 
+    def save_checkpoint(self):
+        """Save the current checkpoint."""
+        raise NotImplementedError
+
     def train(self) -> list[TrainResults]:
         raise NotImplementedError
+
+    def _init_q_transform(self) -> Callable[[Node], np.ndarray]:
+        """Initialise the Q-value transformation function."""
+        if self.q_transform == "identity":
+            return lambda x: self._raw_utilities(x, normalise=False)
+        elif self.q_transform == "normalised":
+            return lambda x: self._raw_utilities(x, normalise=True)
+        elif self.q_transform == "muzero":
+            return self._muzero_q_utilities
+        elif self.q_transform == "gumbel":
+            return self._gumbel_q_utilities
+        else:
+            raise ValueError(f"Unknown q_transform: {self.q_transform}")
+
+    def _raw_utilities(self, x: np.ndarray, normalise: bool = False) -> np.ndarray:
+        """Compute the raw utilities."""
+        raise NotImplementedError
+
+    def _muzero_q_utilities(self, current_node: Node) -> np.ndarray:
+        """Compute the Q-values using the Muzero transformation. This mimics the implementation in MCTX."""
+        visit_counts = current_node.children_visits
+        q_utilities = self._raw_utilities(current_node.compute_total_q_values(), normalise=False)
+        node_utility = self._raw_utilities(current_node.value, normalise=False)
+        safe_q_utilities = np.where(visit_counts > 0, q_utilities, node_utility)
+        min_value = np.minimum(node_utility, np.min(safe_q_utilities))
+        max_value = np.maximum(node_utility, np.max(safe_q_utilities))
+        completed_by_min = np.where(visit_counts > 0, q_utilities, min_value)
+        normalized = (completed_by_min - min_value) / np.maximum(max_value - min_value, 1e-8)
+        return normalized
+
+    def _gumbel_q_utilities(self, node: Node) -> Vector:
+        """Compute the Q-values using the Gumbel Q-transformation. This is also based on the implementation of MCTX."""
+        q_utilities = self._raw_utilities(node.compute_total_q_values(), normalise=False)
+        prior_probs = node.children_prior_logits
+        visit_counts = node.children_visits
+        sum_visit_counts = sum(visit_counts)
+        prior_probs = np.maximum(np.finfo(prior_probs.dtype).tiny, prior_probs)
+        raw_utility = self._raw_utilities(node.value, normalise=False)
+
+        visited = visit_counts > 0
+        sum_probs = np.sum(prior_probs[visited])
+        weighted_q = np.sum(prior_probs[visited] * q_utilities[visited] / sum_probs)
+        v_mix = (raw_utility + sum_visit_counts * weighted_q) / (1 + sum_visit_counts)
+        return np.where(node.children_visits > 0, q_utilities, v_mix)
 
     def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Vector, Vector]:
         raise NotImplementedError
@@ -161,34 +217,106 @@ class Agent:
         greedy_policy[action] = 1
         return greedy_policy, value
 
-    def _select(self, current_node: Node) -> tuple[Node, Action, State, Vector, bool, bool, bool]:
-        """Select the next node to expand."""
+    def _select_action(self, node: Node) -> Action:
         raise NotImplementedError
 
-    def _expand(self,
-                current_node: Node,
-                action: Action,
-                next_state: State,
-                reward: Vector,
-                terminated: bool,
-                truncated: bool) -> Node:
-        """Expand the current node."""
-        raise NotImplementedError
+    def _select(
+            self,
+            current_node: Node,
+            root_action: Optional[Action]
+    ) -> tuple[Node, Action, State, Vector, bool, bool, bool]:
+        """Perform the selection step of AlphaZero. This uses an action-selection mechanism, usually UCB."""
+        to_expand = True
+        action = root_action or self._select_action(current_node)
+        while 1:
+            next_state, reward, terminated, truncated, info = self.mcts_env.step(action)
+            if action in current_node.children:
+                current_node = current_node.children[action]
+            else:
+                break
+            if terminated or truncated:  # Only reached if the node is already expanded and the episode is finished.
+                to_expand = False
+                break
+            action = self._select_action(current_node)
+        return current_node, action, next_state, reward, terminated, truncated, to_expand
+
+    def _expand(
+            self,
+            current_node: Node,
+            action: Action,
+            next_state: State,
+            reward: Vector,
+            terminated: bool,
+            truncated: bool
+    ) -> Node:
+        """Perform the expansion step of AlphaZero."""
+        accrued_reward = current_node.accrued_reward + reward * (self.gamma ** current_node.depth)
+        if terminated:
+            prior_logits = np.zeros(self.num_actions)
+            value = self._terminal_node_value(accrued_reward)
+        else:
+            prior_logits, value = self.get_logits_and_value(next_state, accrued_reward)
+
+        valid_actions = np.ones(self.num_actions, dtype=bool)  # Assume all actions are valid.
+        current_node = current_node.expand(
+            action=action,
+            reward=reward,
+            value=value,
+            children_prior_logits=prior_logits,
+            valid_actions=valid_actions
+        )
+        return current_node
 
     def _backup(self, current_node: Node):
-        """Backup the value of the current node."""
-        raise NotImplementedError
+        """Perform the backup step of AlphaZero. This mimics the backup as implemented in MCTX."""
+        total_ret = current_node.value
+        while current_node.parent is not None:
+            parent_node = current_node.parent  # Parent node.
+            parent_action = current_node.parent_action  # Parent action.
+            parent_node.children_visits[parent_action] += 1  # Update visits.
+            parent_visits = np.sum(parent_node.children_visits)  # Number of total visits to the parent node.
+            parent_node.children_values[parent_action] = current_node.value  # Update the value of the child node.
+            parent_node.value = parent_node.value + (total_ret - parent_node.value) / parent_visits  # Parent update.
+            current_node = parent_node  # Update node.
 
     def _add_dirichlet_noise(self, prior_logits: Policy) -> Policy:
         dirichlet_noise = self.np_generator.dirichlet(self.dirichlet_weight * np.ones(self.num_actions))
         prior_logits = (1 - self.dirichlet_weight) * prior_logits + self.dirichlet_weight * dirichlet_noise
         return prior_logits
 
-    def _instantiate_tree_from_root(self, root_state: State, accrued_reward: Vector):
-        """Instantiate the tree from the root."""
+    def _init_root_node(
+            self,
+            accrued_reward: Vector,
+            value: Vector,
+            prior_logits: Policy,
+            root_valid_actions: np.ndarray
+    ) -> Node:
         raise NotImplementedError
 
-    def mcts_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+    def _instantiate_tree_from_root(self, root_state: State, accrued_reward: Vector):
+        """Initializes tree state at search root."""
+        prior_logits, value = self.get_logits_and_value(root_state, accrued_reward)
+        root_valid_actions = np.ones(self.num_actions, dtype=bool)
+
+        if self.add_dirichlet_noise:
+            self._add_dirichlet_noise(prior_logits)
+
+        root_node = self._init_root_node(
+            accrued_reward=accrued_reward,
+            value=value,
+            prior_logits=prior_logits,
+            root_valid_actions=root_valid_actions
+        )
+        self.tree = Tree(
+            root=root_node,
+            temp=self.temp,
+        )
+
+    def _terminal_node_value(self, total_reward: Vector) -> Vector:
+        """Compute the value of a terminal node."""
+        raise NotImplementedError
+
+    def search_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
         raise NotImplementedError
 
     def _reset_env(self) -> tuple[State, Vector, int]:
@@ -249,7 +377,7 @@ class Agent:
 
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
-                episode_transitions, total_return = self._collect_episode(get_policy_and_value=self.mcts_policy)
+                episode_transitions, total_return = self._collect_episode(get_policy_and_value=self.search_policy)
                 self._add_to_buffer(episode_transitions, total_return)
                 total_returns.append(total_return)
 
@@ -264,11 +392,11 @@ class Agent:
         total_returns = []
 
         if policy_type == 'greedy':
-            get_policy_and_value = self.greedy_prior_policy
+            get_policy_and_value = self.prior_greedy_policy
         elif policy_type == 'prior':
             get_policy_and_value = self.prior_policy
         elif policy_type == 'mcts':
-            get_policy_and_value = self.mcts_policy
+            get_policy_and_value = self.search_policy
         else:
             raise ValueError(f"Unknown policy type: {policy_type}")
 

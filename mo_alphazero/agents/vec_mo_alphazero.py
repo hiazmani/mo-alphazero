@@ -44,7 +44,7 @@ class VecMOAlphaZero(MOAlphaZero):
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            agent_type: str = "mo_az",
+            agent_type: str = "vec_mo_az",
             exp_id: Optional[str] = None,
     ):
         super(VecMOAlphaZero, self).__init__(
@@ -107,6 +107,12 @@ class VecMOAlphaZero(MOAlphaZero):
         self.model.load_state_dict(chkpt.models["model"])
         self.optimiser.load_state_dict(chkpt.optimisers["optimiser"])
 
+    def save_checkpoint(self):
+        chkpt = Checkpoint(
+            models={"model": self.model.state_dict()},
+            optimisers={"optimiser": self.optimiser.state_dict()})
+        self.checkpointer.save_checkpoint(chkpt)
+
     def train(self) -> list[VecTrainResults]:
         """Train the model from a dataset of MCTS trajectories."""
         self.model.train()  # Set the model to training mode.
@@ -161,10 +167,7 @@ class VecMOAlphaZero(MOAlphaZero):
             train_results_lst.append(train_results)
             self.train_epoch += 1
 
-        chkpt = Checkpoint(
-            models={"model": self.model.state_dict()},
-            optimisers={"optimiser": self.optimiser.state_dict()})
-        self.checkpointer.save_checkpoint(chkpt)
+        self.save_checkpoint()
         return train_results_lst
 
     def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
@@ -181,15 +184,13 @@ class VecMOAlphaZero(MOAlphaZero):
         u0 = self.u_func(value)
         return float(u0), value
 
-    def _calc_q_utilities(self, current_node: VecNode, normalise: bool = False) -> np.ndarray:
-        """Compute the Q utilities of the node."""
-        q_values = current_node.compute_total_q_values()
-        q_utilities = self.u_func(q_values, normalise=normalise)
-        return q_utilities
+    def _raw_utilities(self, x: np.ndarray, normalise: bool = False) -> np.ndarray:
+        """Compute the raw utilities."""
+        return self.u_func(x, normalise=normalise)
 
-    def _terminal_node_value(self, total_reward: Vector) -> Vector:
+    def _terminal_node_value(self, total_return: Vector) -> Vector:
         """Compute the value of a terminal node."""
-        return total_reward
+        return total_return
 
     def _add_to_buffer(self, episode: Episode, total_return: Vector):
         """Add the episode to the replay buffer."""
