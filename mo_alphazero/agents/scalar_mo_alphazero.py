@@ -33,8 +33,8 @@ class ScalarMOAlphaZero(MOAlphaZero):
             dirichlet_weight: float = 2.5,
             puct_coef: float = 3.0,
             temp: float = 1.0,
-            batch_size: int = 32,
             epochs: int = 2,
+            batch_size: int = 32,
             lr: float = 0.0001,
             l2_reg: float = 1e-4,
             grad_clip: float = 1.0,
@@ -47,7 +47,7 @@ class ScalarMOAlphaZero(MOAlphaZero):
             agent_type: str = "scalar_mo_az",
             exp_id: Optional[str] = None,
     ):
-        super(ScalarMOAlphaZero, self).__init__(
+        super().__init__(
             env=env,
             num_objectives=num_objectives,
             gamma=gamma,
@@ -89,7 +89,7 @@ class ScalarMOAlphaZero(MOAlphaZero):
 
     def config(self) -> dict:
         """Get the config of the algorithm."""
-        config = super(ScalarMOAlphaZero, self).config()
+        config = super().config()
         return {
             **config,
             "epochs": self.epochs,

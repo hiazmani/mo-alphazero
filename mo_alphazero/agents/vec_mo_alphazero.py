@@ -47,7 +47,7 @@ class VecMOAlphaZero(MOAlphaZero):
             agent_type: str = "vec_mo_az",
             exp_id: Optional[str] = None,
     ):
-        super(VecMOAlphaZero, self).__init__(
+        super().__init__(
             env=env,
             num_objectives=num_objectives,
             gamma=gamma,
@@ -89,7 +89,7 @@ class VecMOAlphaZero(MOAlphaZero):
 
     def config(self) -> dict:
         """Get the config of the algorithm."""
-        config = super(VecMOAlphaZero, self).config()
+        config = super().config()
         return {
             **config,
             "epochs": self.epochs,

@@ -40,7 +40,6 @@ class Agent:
             num_objectives: int,
             gamma: float,
             u_func: UtilityFunction,
-            network_config: DictConfig,
             buffer_config: DictConfig,
             num_episodes: int = 50,
             num_rollouts: int = 1000,
@@ -56,12 +55,12 @@ class Agent:
             buffer_dir: str = "replay_buffers",
             agent_type: str = "agent",
             exp_id: Optional[str] = None,
+            **kwargs: Any,
     ):
         self.env = env
         self.num_objectives = num_objectives
         self.gamma = gamma
         self.u_func = u_func
-        self.network_config = network_config
         self.buffer_config = buffer_config
         self.num_episodes = num_episodes
         self.num_rollouts = num_rollouts
@@ -112,7 +111,6 @@ class Agent:
     def config(self) -> dict:
         """Get the config of the algorithm."""
         u_config = self.u_func.config()
-        net_config = OmegaConf.to_container(self.network_config, resolve=True)
         buffer_config = OmegaConf.to_container(self.buffer_config, resolve=True)
         exp_config = {
             'num_objectives': self.num_objectives,
@@ -132,7 +130,7 @@ class Agent:
             'agent_type': self.agent_type,
             'exp_id': self.exp_id,
         }
-        return {**exp_config, **u_config, **net_config, **buffer_config}
+        return {**exp_config, **u_config, **buffer_config}
 
     @staticmethod
     def _compute_grad_norm(parameters: Iterator[nn.Parameter]) -> float:

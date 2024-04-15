@@ -52,7 +52,7 @@ class DistMOAlphaZero(MOAlphaZero):
             agent_type: str = "dist_mo_az",
             exp_id: Optional[str] = None,
     ):
-        super(DistMOAlphaZero, self).__init__(
+        super().__init__(
             env=env,
             num_objectives=num_objectives,
             gamma=gamma,
@@ -115,7 +115,7 @@ class DistMOAlphaZero(MOAlphaZero):
 
     def config(self) -> dict:
         """Get the config of the algorithm."""
-        config = super(DistMOAlphaZero, self).config()
+        config = super().config()
         return {
             **config,
             "wgan_epochs": self.wgan_epochs,

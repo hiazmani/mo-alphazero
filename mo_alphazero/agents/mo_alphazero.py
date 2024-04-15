@@ -50,7 +50,7 @@ class MOAlphaZero(Agent):
             exp_id: Optional[str] = None,
     ):
         """Initialise the multi-objective AlphaZero agent."""
-        super(MOAlphaZero, self).__init__(
+        super().__init__(
             env=env,
             num_objectives=num_objectives,
             gamma=gamma,
@@ -79,7 +79,7 @@ class MOAlphaZero(Agent):
 
     def config(self) -> dict:
         """Get the config of the algorithm."""
-        config = super(MOAlphaZero, self).config()
+        config = super().config()
         return {
             **config,
             "puct_coef": self.puct_coef,
