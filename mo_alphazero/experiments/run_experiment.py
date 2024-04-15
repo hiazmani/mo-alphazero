@@ -158,7 +158,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '--network',
         type=str,
-        default='configs/network/wgan.yaml',
+        default='configs/network/vector.yaml',
         help='The config file for the network.'
     )
     parser.add_argument(

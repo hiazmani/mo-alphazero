@@ -211,7 +211,7 @@ class DistAgent(Agent):
 
             train_results = DistTrainResults(
                 epoch=self.train_epoch,
-                u0=self.policy_expected_utility(),
+                u0=self.policy_value(),
                 critic_loss=critic_loss,
                 generator_loss=generator_loss,
                 gradient_penalty=gradient_penalty,
@@ -238,8 +238,8 @@ class DistAgent(Agent):
         expected_utility = self.u_func.from_returns(total_returns.to("cpu").detach().numpy())
         return policy_logits.to("cpu").detach().numpy(), expected_utility
 
-    def policy_expected_utility(self) -> np.ndarray:
-        """Compute the expected utility of the current policy."""
+    def policy_value(self) -> np.ndarray:
+        """Compute the value of the current policy."""
         state, accrued_reward, _ = self._reset_env()
         _, u0 = self.get_logits_and_value(state, accrued_reward)
         return u0

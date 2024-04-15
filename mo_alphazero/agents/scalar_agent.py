@@ -118,7 +118,7 @@ class ScalarAgent(Agent):
             log_dict = {k: v / num_batches for k, v in log_dict.items()}  # Average the losses over the minibatches.
             train_results = ScalarTrainResults(
                 epoch=self.train_epoch,
-                u0=self.policy_expected_utility(),
+                u0=self.policy_value(),
                 **log_dict
             )
             train_results_lst.append(train_results)
@@ -134,8 +134,8 @@ class ScalarAgent(Agent):
         policy_logprobs, value = self.model(tensor_state, tensor_ar)
         return policy_logprobs.to("cpu").detach().numpy(), value.to("cpu").detach().numpy()
 
-    def policy_expected_utility(self) -> np.ndarray:
-        """Compute the expected utility of the current policy."""
+    def policy_value(self) -> np.ndarray:
+        """Compute the value of the current policy."""
         state, accrued_reward, _ = self._reset_env()
         _, u0 = self.get_logits_and_value(state, accrued_reward)
         return u0

@@ -207,7 +207,8 @@ class Agent:
     def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Vector, Vector]:
         raise NotImplementedError
 
-    def policy_expected_utility(self) -> np.ndarray:
+    def policy_value(self) -> np.ndarray:
+        """Compute the value of the current policy."""
         raise NotImplementedError
 
     def prior_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
