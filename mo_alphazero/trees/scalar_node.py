@@ -21,7 +21,7 @@ class ScalarNode(Node):
             gamma: float = 1.0
     ):
         """Initialize a node."""
-        super(ScalarNode, self).__init__(
+        super().__init__(
             parent_action=parent_action,
             accrued_reward=accrued_reward,
             value=value,

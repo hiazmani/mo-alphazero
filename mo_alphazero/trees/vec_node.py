@@ -21,7 +21,7 @@ class VecNode(Node):
             gamma: float = 1.0
     ):
         """Initialize a node."""
-        super(VecNode, self).__init__(
+        super().__init__(
             parent_action=parent_action,
             accrued_reward=accrued_reward,
             value=value,
