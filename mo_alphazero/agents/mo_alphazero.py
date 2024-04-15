@@ -1,3 +1,4 @@
+import torch
 import numpy as np
 
 from copy import deepcopy
@@ -41,6 +42,15 @@ class MOAlphaZero(Agent):
             **config,
             "puct_coef": self.puct_coef,
         }
+
+    def _policy_loss(
+            self,
+            target_policies: torch.Tensor,
+            pred_policies: torch.Tensor,
+            pred_log_policies: torch.Tensor
+    ) -> torch.Tensor:
+        """Compute the policy loss for AlphaZero."""
+        return -torch.mean(torch.sum(target_policies * pred_log_policies, dim=1))
 
     def _puct_action_selection(self, current_node: Node) -> Action:
         """Compute the action according to the PUCT action selection mechanism."""

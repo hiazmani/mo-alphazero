@@ -1,0 +1,5 @@
+use_prints: true
+use_wandb: true
+wandb_project_name: MO-AlphaZero
+wandb_entity: null
+wandb_mode: online

@@ -1,0 +1,14 @@
+agent_type: mo_gz
+num_episodes: 50
+num_rollouts: 1000
+add_dirichlet_noise: true
+dirichlet_weight: 2.5
+temp: 1.0
+epochs: 2
+batch_size: 32
+device: cpu
+max_num_considered_actions: 10
+gumbel_scale: 1.0
+c_visit: 50.0
+c_scale: 0.1
+q_transform: gumbel

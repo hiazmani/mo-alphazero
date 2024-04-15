@@ -1,0 +1,8 @@
+seed: 1
+num_workers: 1
+chunk_size: 20
+num_train_iters: 50
+checkpoint_dir: checkpoints
+buffer_dir: replay_buffers
+evals: [ mcts, prior, greedy ]
+eval_episodes: ${..num_episodes}

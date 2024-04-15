@@ -5,6 +5,7 @@ import multiprocessing
 from omegaconf import DictConfig, OmegaConf
 from mo_alphazero.agents import init_agent
 from mo_alphazero.experiments.logger import Logger
+from mo_alphazero.experiments.load_config import load_config
 from mo_alphazero.utils.custom_types import RolloutResults, TrainResults
 
 
@@ -143,10 +144,46 @@ def run_experiment(config: DictConfig):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Run an experiment.')
     parser.add_argument(
-        '--config',
+        '--experiment',
         type=str,
-        default='configs/training/dst_u_dp_01_99.yaml',
+        default='configs/experiment/local.yaml',
         help='The config file for the experiment.'
+    )
+    parser.add_argument(
+        '--agent',
+        type=str,
+        default='configs/agent/mo_az.yaml',
+        help='The config file for the agent.'
+    )
+    parser.add_argument(
+        '--network',
+        type=str,
+        default='configs/network/wgan.yaml',
+        help='The config file for the network.'
+    )
+    parser.add_argument(
+        '--utility_function',
+        type=str,
+        default='configs/utility_function/dp_01_99.yaml',
+        help='The config file for the utility function.'
+    )
+    parser.add_argument(
+        '--environment',
+        type=str,
+        default='configs/environment/dst.yaml',
+        help='The config file for the environment.'
+    )
+    parser.add_argument(
+        '--buffer',
+        type=str,
+        default='configs/buffer/base.yaml',
+        help='The config file for the buffer.'
+    )
+    parser.add_argument(
+        '--logger',
+        type=str,
+        default='configs/logger/no_log.yaml',
+        help='The config file for the logger.'
     )
     parser.add_argument(
         '--override-config',
@@ -160,12 +197,5 @@ if __name__ == '__main__':
         help='Override parameters from the config file.'
     )
     args = parser.parse_args()
-
-    with open(args.config, 'r') as f:
-        config = OmegaConf.load(f)
-
-    if args.override_config is not None:
-        override_config = OmegaConf.from_cli(args.override_config)
-        config = OmegaConf.merge(config, override_config)
-
+    config = load_config(args)
     run_experiment(config)

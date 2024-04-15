@@ -13,7 +13,7 @@ class ExtendedNetwork(nn.Module):
             obs_dim: int,
             num_objectives: int,
             num_actions: int,
-            predict_vector: bool = True,
+            target: str = 'vector',
             shared_hidden_dims: Sequence[int] = (64, 64),
             policy_hidden_dims: Sequence[int] = (64,),
             value_hidden_dims: Sequence[int] = (64,),
@@ -22,7 +22,7 @@ class ExtendedNetwork(nn.Module):
         super(ExtendedNetwork, self).__init__()
 
         self.aug_obs_dim = obs_dim + num_objectives
-        self.output_dim = num_objectives if predict_vector else 1
+        self.output_dim = num_objectives if target == 'vector' else 1
 
         self.shared_layers = mlp_block([self.aug_obs_dim, ] + list(shared_hidden_dims), activation_fn=activation_fn)
 

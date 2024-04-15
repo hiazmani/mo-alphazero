@@ -1,4 +1,3 @@
-import torch
 import gymnasium as gym
 
 from typing import Optional
@@ -38,7 +37,7 @@ class ScalarMOAlphaZero(MOAlphaZero, ScalarAgent):
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            agent_type: str = "scalar_mo_az",
+            agent_type: str = "scalar_mo_alphazero",
             exp_id: Optional[str] = None,
     ):
         super().__init__(
@@ -69,19 +68,3 @@ class ScalarMOAlphaZero(MOAlphaZero, ScalarAgent):
             agent_type=agent_type,
             exp_id=exp_id,
         )
-
-    def config(self) -> dict:
-        """Get the config of the algorithm."""
-        config = super().config()
-        return {
-            **config,
-        }
-
-    def policy_loss(
-            self,
-            target_policies: torch.Tensor,
-            pred_policies: torch.Tensor,
-            pred_log_policies: torch.Tensor
-    ) -> torch.Tensor:
-        """Compute the policy loss for AlphaZero."""
-        return -torch.mean(torch.sum(target_policies * pred_log_policies, dim=1))

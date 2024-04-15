@@ -53,8 +53,8 @@ class Agent:
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            agent_type: str = "agent",
             exp_id: Optional[str] = None,
+            agent_type: str = "agent",
             **kwargs: Any,
     ):
         self.env = env
@@ -149,6 +149,14 @@ class Agent:
         """Save the current checkpoint."""
         raise NotImplementedError
 
+    def _policy_loss(
+            self,
+            target_policies: torch.Tensor,
+            pred_policies: torch.Tensor,
+            pred_log_policies: torch.Tensor
+    ) -> torch.Tensor:
+        raise NotImplementedError
+
     def train(self) -> list[TrainResults]:
         raise NotImplementedError
 
@@ -199,7 +207,7 @@ class Agent:
     def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Vector, Vector]:
         raise NotImplementedError
 
-    def policy_expected_utility(self) -> tuple[float, Any]:
+    def policy_expected_utility(self) -> np.ndarray:
         raise NotImplementedError
 
     def prior_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:

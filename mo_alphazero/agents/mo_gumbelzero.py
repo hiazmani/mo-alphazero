@@ -1,8 +1,10 @@
 import math
+import torch
 import numpy as np
 
 from copy import deepcopy
 from typing import Any
+from torch.nn import functional as F
 
 from mo_alphazero.utils.custom_types import (
     State,
@@ -52,6 +54,15 @@ class MOGumbelZero(Agent):
             "c_visit": self.c_visit,
             "c_scale": self.c_scale,
         }
+
+    def _policy_loss(
+            self,
+            target_policies: torch.Tensor,
+            pred_policies: torch.Tensor,
+            pred_log_policies: torch.Tensor
+    ) -> torch.Tensor:
+        """Compute the policy loss for GumbelZero."""
+        return F.kl_div(pred_log_policies, target_policies, reduction="batchmean")
 
     def _improved_policy(self, node: Node) -> Policy:
         """Compute an improved policy."""

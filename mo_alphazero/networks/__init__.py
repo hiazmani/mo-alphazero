@@ -1,4 +1,3 @@
-import torch
 import torch.nn as nn
 
 from omegaconf import DictConfig
@@ -38,7 +37,7 @@ def init_network(
             obs_dim,
             num_objectives,
             num_actions,
-            predict_vector=config.predict_vector,
+            target=config.target,
             shared_hidden_dims=config.shared_hidden_dims,
             policy_hidden_dims=config.policy_hidden_dims,
             value_hidden_dims=config.value_hidden_dims,

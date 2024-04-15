@@ -1,6 +1,4 @@
-import torch
 import gymnasium as gym
-import torch.nn.functional as F
 
 from typing import Optional
 from omegaconf import DictConfig
@@ -42,7 +40,7 @@ class ScalarMOGumbelZero(MOGumbelZero, ScalarAgent):
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            agent_type: str = "scalar_mo_gumbel",
+            agent_type: str = "scalar_mo_gumbelzero",
             exp_id: Optional[str] = None,
     ):
         super().__init__(
@@ -76,19 +74,3 @@ class ScalarMOGumbelZero(MOGumbelZero, ScalarAgent):
             agent_type=agent_type,
             exp_id=exp_id,
         )
-
-    def config(self) -> dict:
-        """Get the config of the algorithm."""
-        config = super().config()
-        return {
-            **config,
-        }
-
-    def policy_loss(
-            self,
-            target_policies: torch.Tensor,
-            pred_policies: torch.Tensor,
-            pred_log_policies: torch.Tensor
-    ) -> torch.Tensor:
-        """Compute the policy loss for GumbelZero."""
-        return F.kl_div(pred_log_policies, target_policies, reduction="batchmean")

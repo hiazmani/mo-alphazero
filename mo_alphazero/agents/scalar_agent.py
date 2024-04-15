@@ -72,14 +72,6 @@ class ScalarAgent(Agent):
             optimisers={"optimiser": self.optimiser.state_dict()})
         self.checkpointer.save_checkpoint(chkpt)
 
-    def policy_loss(
-            self,
-            target_policies: torch.Tensor,
-            pred_policies: torch.Tensor,
-            pred_log_policies: torch.Tensor
-    ) -> torch.Tensor:
-        raise NotImplementedError
-
     def train(self) -> list[ScalarTrainResults]:
         """Train the model from a dataset of MCTS trajectories."""
         self.model.train()  # Set the model to training mode.
@@ -104,7 +96,7 @@ class ScalarAgent(Agent):
                 pred_logits, pred_values = self.model(states, accrued_rewards)
                 pred_log_policies = pred_logits - pred_logits.logsumexp(dim=1, keepdim=True)
                 pred_policies = torch.exp(pred_log_policies)
-                policy_loss = self.policy_loss(policies, pred_policies, pred_log_policies)
+                policy_loss = self._policy_loss(policies, pred_policies, pred_log_policies)
                 value_loss = F.mse_loss(pred_values, values)
                 entropy_loss = -torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
                 loss = policy_loss + self.v_coef * value_loss + self.e_coef * entropy_loss
@@ -126,7 +118,7 @@ class ScalarAgent(Agent):
             log_dict = {k: v / num_batches for k, v in log_dict.items()}  # Average the losses over the minibatches.
             train_results = ScalarTrainResults(
                 epoch=self.train_epoch,
-                u0=self.policy_expected_utility()[0],
+                u0=self.policy_expected_utility(),
                 **log_dict
             )
             train_results_lst.append(train_results)
@@ -142,11 +134,11 @@ class ScalarAgent(Agent):
         policy_logprobs, value = self.model(tensor_state, tensor_ar)
         return policy_logprobs.to("cpu").detach().numpy(), value.to("cpu").detach().numpy()
 
-    def policy_expected_utility(self) -> tuple[float, Any]:
+    def policy_expected_utility(self) -> np.ndarray:
         """Compute the expected utility of the current policy."""
         state, accrued_reward, _ = self._reset_env()
         _, u0 = self.get_logits_and_value(state, accrued_reward)
-        return float(u0), None
+        return u0
 
     def _raw_utilities(self, x: np.ndarray, normalise: bool = False) -> np.ndarray:
         """Compute the raw utilities."""

@@ -6,11 +6,13 @@ from omegaconf import DictConfig, OmegaConf
 
 from mo_alphazero.environments import make_env, min_max_vec
 from mo_alphazero.utility import make_u
+from mo_alphazero.agents.agent import Agent
 from mo_alphazero.agents.vec_mo_alphazero import VecMOAlphaZero
-from mo_alphazero.agents.dist_mo_alphazero import DistMOAlphaZero
+from mo_alphazero.agents.vec_mo_gumbelzero import VecMOGumbelZero
 from mo_alphazero.agents.scalar_mo_alphazero import ScalarMOAlphaZero
 from mo_alphazero.agents.scalar_mo_gumbelzero import ScalarMOGumbelZero
-from mo_alphazero.agents.agent import Agent
+from mo_alphazero.agents.dist_mo_alphazero import DistMOAlphaZero
+from mo_alphazero.agents.dist_mo_gumbelzero import DistMOGumbelZero
 
 
 def init_agent(
@@ -41,14 +43,18 @@ def init_agent(
         "buffer_config": config.buffer,
         **agent_params,
     }
-    if config.agent.agent_type == 'vec_mo_az':
-        agent = VecMOAlphaZero(**params)
-    elif config.agent.agent_type == 'scalar_mo_az':
+    if config.agent.agent_type == 'scalar_mo_az':
         agent = ScalarMOAlphaZero(**params)
-    elif config.agent.agent_type == 'scalar_mo_gumbel':
+    elif config.agent.agent_type == 'scalar_mo_gz':
         agent = ScalarMOGumbelZero(**params)
+    elif config.agent.agent_type == 'vector_mo_az':
+        agent = VecMOAlphaZero(**params)
+    elif config.agent.agent_type == 'vector_mo_gz':
+        agent = VecMOGumbelZero(**params)
     elif config.agent.agent_type == 'dist_mo_az':
         agent = DistMOAlphaZero(**params)
+    elif config.agent.agent_type == 'dist_mo_gz':
+        agent = DistMOGumbelZero(**params)
     else:
-        raise ValueError(f'Unknown agent type: {config.agent.type}')
+        raise ValueError(f'Unknown agent type: {config.agent.agent_type}')
     return agent

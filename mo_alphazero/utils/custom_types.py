@@ -47,7 +47,7 @@ class RolloutResults:
 @dataclass
 class VecTrainResults:
     epoch: int
-    u0: float
+    u0: np.ndarray
     v0: np.ndarray
     loss: float
     value_loss: float
@@ -59,7 +59,7 @@ class VecTrainResults:
 @dataclass
 class ScalarTrainResults:
     epoch: int
-    u0: float
+    u0: np.ndarray
     loss: float
     value_loss: float
     policy_loss: float
@@ -70,7 +70,7 @@ class ScalarTrainResults:
 @dataclass
 class DistTrainResults:
     epoch: int
-    u0: float
+    u0: np.ndarray
     critic_loss: float
     generator_loss: float
     gradient_penalty: float
