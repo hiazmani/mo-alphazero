@@ -20,7 +20,7 @@ class DistMOGumbelZero(MOGumbelZero, DistAgent):
             network_config: DictConfig,
             buffer_config: DictConfig,
             num_episodes: int = 50,
-            num_rollouts: int = 1000,
+            num_rollouts: int = 500,
             max_num_considered_actions: int = 10,
             q_transform: str = "gumbel",
             num_samples: int = 10,

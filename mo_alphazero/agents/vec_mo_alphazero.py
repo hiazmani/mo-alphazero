@@ -20,7 +20,7 @@ class VecMOAlphaZero(MOAlphaZero, VecAgent):
             network_config: DictConfig,
             buffer_config: DictConfig,
             num_episodes: int = 50,
-            num_rollouts: int = 1000,
+            num_rollouts: int = 500,
             q_transform: str = "muzero",
             add_dirichlet_noise: bool = True,
             dirichlet_weight: float = 2.5,

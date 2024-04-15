@@ -20,7 +20,7 @@ class DistMOAlphaZero(MOAlphaZero, DistAgent):
             network_config: DictConfig,
             buffer_config: DictConfig,
             num_episodes: int = 50,
-            num_rollouts: int = 1000,
+            num_rollouts: int = 500,
             q_transform: str = "identity",
             num_samples: int = 10,
             add_dirichlet_noise: bool = True,
