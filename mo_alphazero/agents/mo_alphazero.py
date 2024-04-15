@@ -9,7 +9,7 @@ from mo_alphazero.utils.custom_types import (
     State,
     Action,
     Vector,
-    Policy,
+    PolicyOutput
 )
 from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.trees.tree import Node
@@ -94,7 +94,7 @@ class MOAlphaZero(Agent):
         values = q_utilities + self.puct_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
         return np.argmax(values)
 
-    def search_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+    def search_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
         """Perform AlphaZero type search to get the policy."""
         self._instantiate_tree_from_root(state, accrued_reward)
 
@@ -105,4 +105,11 @@ class MOAlphaZero(Agent):
             if to_expand:
                 current_node = self._expand(current_node, action, next_state, reward, terminated, truncated)
             self._backup(current_node)
-        return self.tree.return_results()
+
+        policy, value = self.tree.return_results()
+        policy_out = PolicyOutput(
+            action=self.np_generator.choice(self.num_actions, p=policy),
+            policy=policy,
+            value=value
+        )
+        return policy_out

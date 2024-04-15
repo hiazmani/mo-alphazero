@@ -17,6 +17,7 @@ from mo_alphazero.utils.custom_types import (
     RolloutResults,
     TrainResults,
     PolicyFunc,
+    PolicyOutput,
 )
 from mo_alphazero.experiments.checkpointer import Checkpointer
 from mo_alphazero.data.replay_buffer import ReplayBuffer
@@ -156,9 +157,9 @@ class Agent:
     def _init_q_transform(self) -> Callable[[Node], np.ndarray]:
         """Initialise the Q-value transformation function."""
         if self.q_transform == "identity":
-            return lambda x: self._raw_utilities(x, normalise=False)
+            return lambda node: self._raw_utilities(node.compute_total_q_values(), normalise=False)
         elif self.q_transform == "normalised":
-            return lambda x: self._raw_utilities(x, normalise=True)
+            return lambda node: self._raw_utilities(node.compute_total_q_values(), normalise=True)
         elif self.q_transform == "muzero":
             return self._muzero_q_utilities
         elif self.q_transform == "gumbel":
@@ -189,7 +190,7 @@ class Agent:
         visit_counts = node.children_visits
         sum_visit_counts = sum(visit_counts)
         prior_probs = np.maximum(np.finfo(prior_probs.dtype).tiny, prior_probs)
-        raw_utility = self._raw_utilities(node.value, normalise=False)
+        raw_utility = self._raw_utilities(node.raw_value, normalise=False)
 
         visited = visit_counts > 0
         sum_probs = np.sum(prior_probs[visited])
@@ -203,19 +204,30 @@ class Agent:
     def policy_expected_utility(self) -> tuple[float, Any]:
         raise NotImplementedError
 
-    def prior_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+    def prior_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
         """Compute the policy and value using the model."""
         policy_logprobs, value = self.get_logits_and_value(state, accrued_reward)
-        policy = np.exp(policy_logprobs)
+        max_logprob = np.max(policy_logprobs)
+        policy = np.exp(policy_logprobs - max_logprob)
         policy = policy / np.sum(policy)
-        return policy, value
+        policy_out = PolicyOutput(
+            action=self.np_generator.choice(self.num_actions, p=policy),
+            policy=policy,
+            value=value
+        )
+        return policy_out
 
-    def prior_greedy_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
-        policy, value = self.prior_policy(state, accrued_reward)
-        action = np.argmax(policy)
+    def prior_greedy_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
+        prior_policy_out = self.prior_policy(state, accrued_reward)
+        action = np.argmax(prior_policy_out.policy)
         greedy_policy = np.zeros(self.num_actions)
         greedy_policy[action] = 1
-        return greedy_policy, value
+        policy_out = PolicyOutput(
+            action=action,
+            policy=greedy_policy,
+            value=prior_policy_out.value
+        )
+        return policy_out
 
     def _select_action(self, node: Node) -> Action:
         raise NotImplementedError
@@ -223,7 +235,7 @@ class Agent:
     def _select(
             self,
             current_node: Node,
-            root_action: Optional[Action]
+            root_action: Optional[Action] = None
     ) -> tuple[Node, Action, State, Vector, bool, bool, bool]:
         """Perform the selection step of AlphaZero. This uses an action-selection mechanism, usually UCB."""
         to_expand = True
@@ -316,7 +328,7 @@ class Agent:
         """Compute the value of a terminal node."""
         raise NotImplementedError
 
-    def search_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+    def search_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
         raise NotImplementedError
 
     def _reset_env(self) -> tuple[State, Vector, int]:
@@ -325,22 +337,21 @@ class Agent:
         accrued_reward = np.zeros(self.num_objectives)
         return state, accrued_reward, 0
 
-    def _collect_episode(self, get_policy_and_value: PolicyFunc) -> tuple[Episode, Vector]:
+    def _collect_episode(self, search_policy: PolicyFunc) -> tuple[Episode, Vector]:
         transitions = []
         state, accrued_reward, timestep = self._reset_env()
 
         while 1:
-            policy, value = get_policy_and_value(state, accrued_reward)
-            action = self.np_generator.choice(self.num_actions, p=policy)
-            next_state, reward, terminated, truncated, info = self.env.step(action)
+            policy_out = search_policy(state, accrued_reward)
+            next_state, reward, terminated, truncated, info = self.env.step(policy_out.action)
             reward = np.array(reward)
 
             transition = Transition(
                 state=state,
                 accrued_reward=accrued_reward,
                 reward=reward,
-                value=value,
-                policy=policy,
+                value=policy_out.value,
+                policy=policy_out.policy,
                 terminated=terminated,
                 truncated=truncated
             )
@@ -377,7 +388,7 @@ class Agent:
 
         with torch.no_grad():
             for i in range(1, self.num_episodes + 1):
-                episode_transitions, total_return = self._collect_episode(get_policy_and_value=self.search_policy)
+                episode_transitions, total_return = self._collect_episode(search_policy=self.search_policy)
                 self._add_to_buffer(episode_transitions, total_return)
                 total_returns.append(total_return)
 
@@ -392,17 +403,17 @@ class Agent:
         total_returns = []
 
         if policy_type == 'greedy':
-            get_policy_and_value = self.prior_greedy_policy
+            policy = self.prior_greedy_policy
         elif policy_type == 'prior':
-            get_policy_and_value = self.prior_policy
+            policy = self.prior_policy
         elif policy_type == 'mcts':
-            get_policy_and_value = self.search_policy
+            policy = self.search_policy
         else:
             raise ValueError(f"Unknown policy type: {policy_type}")
 
         with torch.no_grad():
             for i in range(1, eval_episodes + 1):
-                episode_transitions, total_return = self._collect_episode(get_policy_and_value=get_policy_and_value)
+                episode_transitions, total_return = self._collect_episode(search_policy=policy)
                 total_returns.append(total_return)
 
         results = self._calc_results(total_returns)

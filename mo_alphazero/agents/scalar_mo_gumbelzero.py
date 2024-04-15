@@ -47,7 +47,7 @@ class ScalarMOGumbelZero(MOGumbelZero):
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            agent_type: str = "scalar_mo_az",
+            agent_type: str = "scalar_mo_gumbel",
             exp_id: Optional[str] = None,
     ):
         super(ScalarMOGumbelZero, self).__init__(
@@ -120,21 +120,59 @@ class ScalarMOGumbelZero(MOGumbelZero):
         self.checkpointer.save_checkpoint(chkpt)
 
     def train(self) -> list[ScalarTrainResults]:
-        # target = F.softmax(logits + self._sigma(self._complete_q_values()))
-        # loss = F.kl_div(logits, target, reduction='batchmean', log_target=True)
-        results = []
-        train_results = ScalarTrainResults(
-            epoch=0,
-            u0=0.0,
-            loss=0.0,
-            value_loss=0.0,
-            policy_loss=0.0,
-            entropy_loss=0.0,
-            grad_norm=0.0,
-        )
-        results.append(train_results)
+        """Train the model from a dataset of MCTS trajectories."""
+        self.model.train()  # Set the model to training mode.
+        self.model.to(self.device)  # Move the model to the device.
+        dataset = self.buffer.load_tensor_dataset(self.checkpointer.curr_chkpt)
+        dataloader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, generator=self.torch_generator)
+
+        train_results_lst = []
+
+        for epoch in range(self.epochs):  # Do supervised learning epochs.
+            num_batches = len(dataloader)
+            log_dict = {"loss": 0.0, "value_loss": 0.0, "policy_loss": 0.0, "entropy_loss": 0.0, "grad_norm": 0.0}
+
+            for states, accrued_rewards, policies, values in dataloader:
+                # Load data on the device.
+                states = states.to(self.device)
+                accrued_rewards = accrued_rewards.to(self.device)
+                policies = policies.to(self.device)
+                values = values.to(self.device)
+
+                # Compute the loss.
+                pred_logits, pred_values = self.model(states, accrued_rewards)
+                pred_log_policies = pred_logits - pred_logits.logsumexp(dim=1, keepdim=True)
+                pred_policies = torch.exp(pred_log_policies)
+                policy_loss = F.kl_div(pred_log_policies, policies, reduction="batchmean")
+                value_loss = F.mse_loss(pred_values, values)
+                entropy_loss = -torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
+                loss = policy_loss + self.v_coef * value_loss + self.e_coef * entropy_loss
+
+                # Perform update.
+                self.optimiser.zero_grad()
+                loss.backward()
+                grad_norm = self._compute_grad_norm(self.model.parameters())
+                nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip)
+                self.optimiser.step()
+
+                # Log the metrics.
+                log_dict["loss"] += loss.item()
+                log_dict["value_loss"] += value_loss.item()
+                log_dict["policy_loss"] += policy_loss.item()
+                log_dict["entropy_loss"] += entropy_loss.item()
+                log_dict["grad_norm"] += grad_norm
+
+            log_dict = {k: v / num_batches for k, v in log_dict.items()}  # Average the losses over the minibatches.
+            train_results = ScalarTrainResults(
+                epoch=self.train_epoch,
+                u0=self.policy_expected_utility()[0],
+                **log_dict
+            )
+            train_results_lst.append(train_results)
+            self.train_epoch += 1
+
         self.save_checkpoint()
-        return results
+        return train_results_lst
 
     def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
         """Get the policy logits and value of the state."""

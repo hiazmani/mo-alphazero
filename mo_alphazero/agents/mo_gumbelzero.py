@@ -11,6 +11,7 @@ from mo_alphazero.utils.custom_types import (
     Action,
     Vector,
     Policy,
+    PolicyOutput,
 )
 from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.trees.tree import Node
@@ -83,7 +84,6 @@ class MOGumbelZero(Agent):
         self.gumbel_scale = gumbel_scale
         self.c_visit = c_visit
         self.c_scale = c_scale
-        self.num_phases = math.ceil(math.log2(self.max_num_considered_actions)) - 1
 
     def config(self) -> dict:
         """Get the config of the algorithm."""
@@ -97,16 +97,20 @@ class MOGumbelZero(Agent):
         }
 
     def _improved_policy(self, node: Node) -> Policy:
-        x = np.exp(node.children_prior_logits + self._sigma(node, self.calc_q_utilities(node)))
-        return x / np.sum(x)
+        """Compute an improved policy."""
+        x = node.children_prior_logits + self._sigma(node, self.calc_q_utilities(node))
+        unnormalized = np.exp(x - np.max(x))
+        return unnormalized / np.sum(unnormalized)
 
     def _deterministic_action_selection(self, current_node: Node) -> Action:
+        """Select an action deterministically at non-root nodes."""
         policy = self._improved_policy(current_node)
         visits = current_node.children_visits
         return np.argmax(policy - visits / (1 + np.sum(visits)))
 
     def _sigma(self, current_node: Node, q_values: Vector) -> Vector:
-        return self.c_visit + max(current_node.children_visits) * self.c_scale * q_values
+        """A monotonically increasing transformation of the Q-values."""
+        return (self.c_visit + max(current_node.children_visits)) * self.c_scale * q_values
 
     def _get_top_m(self, state: State, accrued_reward: Vector) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Perform the Gumbel top-k trick to sample from a categorical distribution."""
@@ -122,12 +126,13 @@ class MOGumbelZero(Agent):
             logits: np.ndarray,
             gumbel_vars: np.ndarray,
     ) -> np.ndarray:
+        """Score the remaining actions for sequential halving."""
         root_node = self.tree.root
         top_m_q_values = self.calc_q_utilities(root_node)[remaining_actions]
         scores = gumbel_vars[remaining_actions] + logits[remaining_actions] + self._sigma(root_node, top_m_q_values)
         return scores
 
-    def search_policy(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+    def search_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
         """Perform Gumbel-AlphaZero type search to get the policy."""
         self._instantiate_tree_from_root(state, accrued_reward)
 
@@ -149,8 +154,15 @@ class MOGumbelZero(Agent):
                     self._backup(current_node)
 
             scores = self._score_considered(remaining_actions, logits, gumbel_vars)
-            remaining_actions = np.split(np.argsort(scores), 2)[1]
+            action_ranking = remaining_actions[np.argsort(scores)]
+            remaining_actions = np.split(action_ranking, 2)[1]
 
-        policy = np.zeros(self.num_actions)
-        policy[remaining_actions] = 1
-        return policy, self.tree.root.value
+        assert remaining_actions.size == 1  # Ensure that only one action remains.
+
+        policy = self._improved_policy(self.tree.root)
+        policy_out = PolicyOutput(
+            action=remaining_actions[0],
+            policy=policy,
+            value=self.tree.root.value
+        )
+        return policy_out

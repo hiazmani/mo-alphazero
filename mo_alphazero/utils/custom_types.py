@@ -79,6 +79,13 @@ class DistTrainResults:
     policy_grad_norm: float
 
 
+@dataclass
+class PolicyOutput:
+    action: Action
+    policy: Policy
+    value: np.ndarray
+
+
 TrainResults = Union[VecTrainResults, DistTrainResults]
 Episode = list[Transition]
-PolicyFunc = Callable[[State, Vector], tuple[Policy, Vector]]
+PolicyFunc = Callable[[State, Vector], PolicyOutput]

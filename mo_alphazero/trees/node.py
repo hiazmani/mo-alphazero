@@ -23,6 +23,7 @@ class Node:
         # Set node attributes.
         self.parent_action = parent_action
         self.accrued_reward = accrued_reward
+        self.raw_value = np.copy(value)
         self.value = value
         self.children_prior_logits = children_prior_logits
         self.valid_actions = valid_actions
