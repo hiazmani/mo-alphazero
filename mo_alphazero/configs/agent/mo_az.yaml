@@ -1,6 +1,6 @@
 agent_type: mo_az
 num_episodes: 50
-num_rollouts: 100
+num_rollouts: 500
 add_dirichlet_noise: true
 dirichlet_weight: 2.5
 temp: 1.0
