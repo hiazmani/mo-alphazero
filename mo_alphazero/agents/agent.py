@@ -397,7 +397,7 @@ class Agent:
         results = self._calc_results(total_returns)
         return results
 
-    def eval(self, eval_episodes: int = 30, policy_type: str = 'greedy') -> RolloutResults:
+    def eval(self, policy_type: str = 'greedy', eval_episodes: int = 30) -> RolloutResults:
         """Evaluate the agent."""
         self.model.eval()  # Set the model to evaluation mode.
         total_returns = []
