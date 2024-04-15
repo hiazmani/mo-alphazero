@@ -1,9 +1,7 @@
-import gymnasium as gym
 import numpy as np
 
 from copy import deepcopy
-from typing import Optional
-from omegaconf import DictConfig
+from typing import Any
 
 from mo_alphazero.utils.custom_types import (
     State,
@@ -11,7 +9,6 @@ from mo_alphazero.utils.custom_types import (
     Vector,
     PolicyOutput
 )
-from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.trees.tree import Node
 from mo_alphazero.agents.agent import Agent
 
@@ -27,51 +24,11 @@ class MOAlphaZero(Agent):
 
     def __init__(
             self,
-            env: gym.Env,
-            num_objectives: int,
-            gamma: float,
-            u_func: UtilityFunction,
-            network_config: DictConfig,
-            buffer_config: DictConfig,
-            num_episodes: int = 50,
-            num_rollouts: int = 1000,
-            q_transform: str = "identity",
-            add_dirichlet_noise: bool = True,
-            dirichlet_weight: float = 2.5,
             puct_coef: float = 3.0,
-            temp: float = 1.0,
-            batch_size: int = 32,
-            epochs: int = 2,
-            device: str = "cpu",
-            seed: int = 42,
-            checkpoint_dir: str = "checkpoints",
-            buffer_dir: str = "replay_buffers",
-            agent_type: str = "mo_az",
-            exp_id: Optional[str] = None,
+            **kwargs: Any,
     ):
         """Initialise the multi-objective AlphaZero agent."""
-        super().__init__(
-            env=env,
-            num_objectives=num_objectives,
-            gamma=gamma,
-            u_func=u_func,
-            network_config=network_config,
-            buffer_config=buffer_config,
-            num_episodes=num_episodes,
-            num_rollouts=num_rollouts,
-            q_transform=q_transform,
-            add_dirichlet_noise=add_dirichlet_noise,
-            dirichlet_weight=dirichlet_weight,
-            temp=temp,
-            epochs=epochs,
-            batch_size=batch_size,
-            device=device,
-            seed=seed,
-            checkpoint_dir=checkpoint_dir,
-            buffer_dir=buffer_dir,
-            agent_type=agent_type,
-            exp_id=exp_id,
-        )
+        super().__init__(**kwargs)
 
         # Initialise MOAlphaZero variables.
         self._select_action = self._puct_action_selection

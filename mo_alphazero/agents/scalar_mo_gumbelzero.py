@@ -90,5 +90,5 @@ class ScalarMOGumbelZero(MOGumbelZero, ScalarAgent):
             pred_policies: torch.Tensor,
             pred_log_policies: torch.Tensor
     ) -> torch.Tensor:
-        """Compute the policy loss for Gumbel zero."""
+        """Compute the policy loss for GumbelZero."""
         return F.kl_div(pred_log_policies, target_policies, reduction="batchmean")
