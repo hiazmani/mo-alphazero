@@ -1,19 +1,15 @@
 import torch
-import gymnasium as gym
-import numpy as np
 
-from typing import Optional, Any
+from typing import Any
 from omegaconf import DictConfig
 from torch.utils.data import DataLoader
 
-from mo_alphazero.utils.custom_types import State, Vector, DistTrainResults, Checkpoint, Policy, Episode
-from mo_alphazero.agents.agent import Agent
-from mo_alphazero.utility.utility_function import UtilityFunction
-from mo_alphazero.trees.scalar_node import ScalarNode
+from mo_alphazero.utils.custom_types import State, Vector, DistTrainResults, Checkpoint, Episode
+from mo_alphazero.agents.scalar_agent import ScalarAgent
 from mo_alphazero.networks import init_network
 
 
-class DistAgent(Agent):
+class DistAgent(ScalarAgent):
     """A multi-objective AlphaZero agent that uses a distributional critic."""
 
     def __init__(
@@ -238,38 +234,6 @@ class DistAgent(Agent):
         expected_utility = self.u_func.from_returns(total_returns.to("cpu").detach().numpy())
         return policy_logits.to("cpu").detach().numpy(), expected_utility
 
-    def policy_value(self) -> np.ndarray:
-        """Compute the value of the current policy."""
-        state, accrued_reward, _ = self._reset_env()
-        _, u0 = self.get_logits_and_value(state, accrued_reward)
-        return u0
-
-    def _raw_utilities(self, x: np.ndarray, normalise: bool = False) -> np.ndarray:
-        """Compute the raw utilities."""
-        return x
-
-    def _terminal_node_value(self, total_reward: Vector) -> Vector:
-        """Compute the value of a terminal node."""
-        return self.u_func(total_reward)
-
     def _add_to_buffer(self, episode: Episode, total_return: Vector):
         """Add the episode to the replay buffer."""
         self.buffer.add(episode, total_return)
-
-    def _init_root_node(
-            self,
-            accrued_reward: Vector,
-            value: Vector,
-            prior_logits: Policy,
-            root_valid_actions: np.ndarray
-    ) -> ScalarNode:
-        return ScalarNode(
-            parent_action=-1,
-            accrued_reward=accrued_reward,
-            value=value,
-            children_prior_logits=prior_logits,
-            valid_actions=root_valid_actions,
-            parent=None,
-            num_objectives=self.num_objectives,
-            gamma=self.gamma,
-        )

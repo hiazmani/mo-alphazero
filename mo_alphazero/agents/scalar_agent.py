@@ -134,12 +134,6 @@ class ScalarAgent(Agent):
         policy_logprobs, value = self.model(tensor_state, tensor_ar)
         return policy_logprobs.to("cpu").detach().numpy(), value.to("cpu").detach().numpy()
 
-    def policy_value(self) -> np.ndarray:
-        """Compute the value of the current policy."""
-        state, accrued_reward, _ = self._reset_env()
-        _, u0 = self.get_logits_and_value(state, accrued_reward)
-        return u0
-
     def _raw_utilities(self, x: np.ndarray, normalise: bool = False) -> np.ndarray:
         """Compute the raw utilities."""
         return x

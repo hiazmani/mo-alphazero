@@ -209,7 +209,9 @@ class Agent:
 
     def policy_value(self) -> np.ndarray:
         """Compute the value of the current policy."""
-        raise NotImplementedError
+        state, accrued_reward, _ = self._reset_env()
+        _, value = self.get_logits_and_value(state, accrued_reward)
+        return value
 
     def prior_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
         """Compute the policy and value using the model."""

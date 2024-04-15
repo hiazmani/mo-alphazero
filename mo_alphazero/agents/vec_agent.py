@@ -31,12 +31,6 @@ class VecAgent(ScalarAgent):
             vec_train_results.append(vec_result)
         return vec_train_results
 
-    def policy_value(self) -> np.ndarray:
-        """Compute the value of the current policy."""
-        state, accrued_reward, _ = self._reset_env()
-        _, value = self.get_logits_and_value(state, accrued_reward)
-        return value
-
     def _raw_utilities(self, x: np.ndarray, normalise: bool = False) -> np.ndarray:
         """Compute the raw utilities."""
         return self.u_func(x, normalise=normalise)
