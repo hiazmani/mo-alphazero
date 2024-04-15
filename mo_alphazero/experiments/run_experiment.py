@@ -53,7 +53,7 @@ def run_single_worker(config: DictConfig):
 
     results = {}
     for eval_type in config.experiment.evals:
-        results[eval_type] = agent.eval(eval_type)
+        results[eval_type] = agent.eval(policy_type=eval_type, eval_episodes=config.experiment.eval_episodes)
     logger.finish(**results)
 
 
