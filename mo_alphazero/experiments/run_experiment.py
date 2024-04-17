@@ -152,13 +152,13 @@ if __name__ == '__main__':
     parser.add_argument(
         '--agent',
         type=str,
-        default='configs/agent/mo_az.yaml',
+        default='configs/agent/mo_gz.yaml',
         help='The config file for the agent.'
     )
     parser.add_argument(
         '--network',
         type=str,
-        default='configs/network/vector.yaml',
+        default='configs/network/scalar.yaml',
         help='The config file for the network.'
     )
     parser.add_argument(
@@ -192,7 +192,7 @@ if __name__ == '__main__':
         default=[
             'experiment.num_workers=1',
             'logger.use_wandb=false',
-            'agent.num_episodes=5'
+            #'agent.num_episodes=5'
         ],
         help='Override parameters from the config file.'
     )

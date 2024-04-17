@@ -31,7 +31,7 @@ class UtilityFunction:
 
         self.u_name = u_name
 
-    def __call__(self, vec: Vector, normalise: bool = False) -> np.ndarray:
+    def __call__(self, vec: Union[np.ndarray, torch.Tensor], normalise: bool = False) -> Union[np.ndarray, torch.Tensor]:
         """Calculate the normalised utility of a vector."""
         if isinstance(vec, np.ndarray):
             utilities = self.u_func_np(vec)

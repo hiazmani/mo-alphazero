@@ -72,6 +72,9 @@ class ScalarAgent(Agent):
             optimisers={"optimiser": self.optimiser.state_dict()})
         self.checkpointer.save_checkpoint(chkpt)
 
+    def scalar_values(self, values: torch.Tensor) -> torch.Tensor:
+        return values
+
     def train(self) -> list[ScalarTrainResults]:
         """Train the model from a dataset of MCTS trajectories."""
         self.model.train()  # Set the model to training mode.
@@ -94,7 +97,7 @@ class ScalarAgent(Agent):
 
                 # Compute the loss.
                 pred_logits, pred_values = self.model(states, accrued_rewards)
-                pred_log_policies = pred_logits - pred_logits.logsumexp(dim=1, keepdim=True)
+                pred_log_policies = F.log_softmax(pred_logits, dim=1)
                 pred_policies = torch.exp(pred_log_policies)
                 policy_loss = self._policy_loss(policies, pred_policies, pred_log_policies)
                 value_loss = F.mse_loss(pred_values, values)

@@ -14,6 +14,6 @@ def make_dot_product(coefficients: list[float]) -> tuple[Callable, Callable]:
 
     def torch_dot_product(x: torch.Tensor) -> torch.Tensor:
         """Dot product utility function."""
-        return torch.dot(x, torch_coefficients)
+        return torch.einsum('bi, i -> b', x, torch_coefficients)
 
     return np_dot_product, torch_dot_product

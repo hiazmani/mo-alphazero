@@ -108,6 +108,9 @@ class DistAgent(ScalarAgent):
         )
         self.checkpointer.save_checkpoint(chkpt)
 
+    def scalar_values(self, values: torch.Tensor) -> torch.Tensor:
+        return self.u_func(values)
+
     def _gradient_penalty(
             self,
             states: torch.Tensor,

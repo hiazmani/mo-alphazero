@@ -1,3 +1,4 @@
+import torch
 import numpy as np
 
 from typing import Any
@@ -12,6 +13,9 @@ class VecAgent(ScalarAgent):
 
     def __init__(self, **kwargs: Any):
         super().__init__(**kwargs)
+
+    def scalar_values(self, values: torch.Tensor) -> torch.Tensor:
+        return self.u_func(values)
 
     def train(self) -> list[VecTrainResults]:
         """Train the model from a dataset of MCTS trajectories."""

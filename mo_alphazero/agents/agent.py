@@ -6,6 +6,7 @@ import torch.nn as nn
 
 from typing import Optional, Sequence, Iterator, Any, Callable
 from omegaconf import DictConfig, OmegaConf
+from torch.utils.data import Dataset, TensorDataset
 
 from mo_alphazero.utils.custom_types import (
     State,
@@ -47,6 +48,7 @@ class Agent:
             add_dirichlet_noise: bool = True,
             dirichlet_weight: float = 2.5,
             temp: float = 1.0,
+            percentile: float = 0.75,
             epochs: int = 2,
             batch_size: int = 32,
             device: str = "cpu",
@@ -68,6 +70,7 @@ class Agent:
         self.add_dirichlet_noise = add_dirichlet_noise
         self.dirichlet_weight = dirichlet_weight
         self.temp = temp
+        self.percentile = percentile
         self.epochs = epochs
         self.batch_size = batch_size
         self.device = device
@@ -121,6 +124,7 @@ class Agent:
             'add_dirichlet_noise': self.add_dirichlet_noise,
             'dirichlet_weight': self.dirichlet_weight,
             'temp': self.temp,
+            'percentile': self.percentile,
             'epochs': self.epochs,
             'batch_size': self.batch_size,
             'device': self.device,
@@ -156,6 +160,24 @@ class Agent:
             pred_log_policies: torch.Tensor
     ) -> torch.Tensor:
         raise NotImplementedError
+
+    def scalar_values(self, values: torch.Tensor) -> torch.Tensor:
+        raise NotImplementedError
+
+    def _ranked_reward(self, dataset: Dataset) -> Dataset:
+        """Implement ranked reward to score returns according to historical performance."""
+        states, accrued_rewards, policies, values = dataset[:]
+        utilities = self.scalar_values(values)
+        threshold = torch.quantile(utilities, self.percentile)
+        max_u = torch.max(utilities)
+        ranked_utilities = torch.ones(utilities.shape, dtype=torch.float32)
+        if not torch.allclose(utilities - max_u, torch.zeros(utilities.shape)):  # If not all values are the same.
+            sampled = torch.bernoulli(torch.full(utilities.shape, 0.5), generator=self.torch_generator)
+            neg_idcs = utilities < threshold or (utilities == threshold and sampled)
+            ranked_utilities[neg_idcs] = -1
+
+        augmented_dataset = TensorDataset(states, accrued_rewards, policies, values, ranked_utilities)
+        return augmented_dataset
 
     def train(self) -> list[TrainResults]:
         raise NotImplementedError
