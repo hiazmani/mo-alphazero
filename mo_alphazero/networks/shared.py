@@ -2,23 +2,35 @@ import torch
 import numpy as np
 import torch.nn as nn
 
-from typing import Callable, Sequence
+from typing import Callable, Sequence, Optional
 
 
-def layer_init(layer, std=np.sqrt(2), bias_const=0.0):
+def layer_init(layer: nn.Module, std: float = np.sqrt(2), bias_const: float = 0.0) -> nn.Module:
     torch.nn.init.orthogonal_(layer.weight, std)
     torch.nn.init.constant_(layer.bias, bias_const)
     return layer
 
 
-def mlp_block(hidden_dims: Sequence[int], activation_fn: Callable = nn.ReLU) -> nn.Sequential:
-    """Create a block of fully connected layers with ReLU activations."""
+def mlp_block(
+        input_dim: int,
+        output_dim: int,
+        hidden_dims: Sequence[int],
+        activation_fn: Callable = nn.ReLU,
+        final_layer_std: Optional[float] = None,
+) -> nn.Sequential:
+    """Create a block of fully connected layers with specified activations."""
     layers = []
-    for hidden_in, hidden_out in zip(hidden_dims[:-1], hidden_dims[1:]):
+    dims = [input_dim, ] + list(hidden_dims)
+    for d_in, d_out in zip(dims[:-1], dims[1:]):
         layers.extend([
-            layer_init(nn.Linear(hidden_in, hidden_out)),
+            layer_init(nn.Linear(d_in, d_out)),
             activation_fn()
         ])
+
+    layers.append(nn.Linear(dims[-1], output_dim))
+    if final_layer_std is not None:
+        layer_init(layers[-1], std=final_layer_std)
+
     return nn.Sequential(*layers)
 
 

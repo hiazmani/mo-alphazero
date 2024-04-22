@@ -1,7 +1,8 @@
 import torch
 import numpy as np
 
-from typing import Any
+from typing import Any, Optional
+from torch.utils.data import Dataset
 
 from mo_alphazero.utils.custom_types import Vector, Policy, VecTrainResults, Episode
 from mo_alphazero.agents.scalar_agent import ScalarAgent
@@ -17,21 +18,12 @@ class VecAgent(ScalarAgent):
     def scalar_values(self, values: torch.Tensor) -> torch.Tensor:
         return self.u_func(values)
 
-    def train(self) -> list[VecTrainResults]:
+    def train(self, dataset: Optional[Dataset] = None) -> list[VecTrainResults]:
         """Train the model from a dataset of MCTS trajectories."""
         scalar_train_results = super().train()
         vec_train_results = []
         for res in scalar_train_results:
-            vec_result = VecTrainResults(
-                epoch=res.epoch,
-                u0=self.u_func(res.u0),
-                v0=res.u0,
-                loss=res.loss,
-                value_loss=res.value_loss,
-                policy_loss=res.policy_loss,
-                entropy_loss=res.entropy_loss,
-                grad_norm=res.grad_norm,
-            )
+            vec_result = VecTrainResults(u0=self.u_func(res.v0), **res.__dict__)
             vec_train_results.append(vec_result)
         return vec_train_results
 

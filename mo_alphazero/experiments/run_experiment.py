@@ -144,45 +144,51 @@ def run_experiment(config: DictConfig):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Run an experiment.')
     parser.add_argument(
+        '--config_dir',
+        type=str,
+        default='configs',
+        help='The directory containing the config files.'
+    )
+    parser.add_argument(
         '--experiment',
         type=str,
-        default='configs/experiment/local.yaml',
+        default='local',
         help='The config file for the experiment.'
     )
     parser.add_argument(
         '--agent',
         type=str,
-        default='configs/agent/mo_gz.yaml',
+        default='scalar_mo_gz',
         help='The config file for the agent.'
     )
     parser.add_argument(
         '--network',
         type=str,
-        default='configs/network/scalar.yaml',
+        default='scalar',
         help='The config file for the network.'
     )
     parser.add_argument(
         '--utility_function',
         type=str,
-        default='configs/utility_function/dp_01_99.yaml',
+        default='dp_01_99',
         help='The config file for the utility function.'
     )
     parser.add_argument(
         '--environment',
         type=str,
-        default='configs/environment/dst.yaml',
+        default='dst',
         help='The config file for the environment.'
     )
     parser.add_argument(
         '--buffer',
         type=str,
-        default='configs/buffer/base.yaml',
+        default='base',
         help='The config file for the buffer.'
     )
     parser.add_argument(
         '--logger',
         type=str,
-        default='configs/logger/no_log.yaml',
+        default='no_log',
         help='The config file for the logger.'
     )
     parser.add_argument(

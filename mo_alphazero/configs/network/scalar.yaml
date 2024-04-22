@@ -1,6 +1,7 @@
 network_type: extended_network
 target: scalar
-shared_hidden_dims: [ 128, 128, 64 ]
+feature_encoder_dims: [ 128, 128, 64 ]
 policy_hidden_dims: [ 64, 32 ]
 value_hidden_dims: [ 64, 32]
+rr_hidden_dims: [ 64, 32]
 activation: gelu

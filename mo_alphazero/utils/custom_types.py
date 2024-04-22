@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 from dataclasses import dataclass
-from typing import TypeAlias, Union, Callable
+from typing import TypeAlias, Union, Callable, Optional
 
 State: TypeAlias = np.ndarray
 Action: TypeAlias = Union[np.ndarray, int]
@@ -44,39 +44,28 @@ class RolloutResults:
     neu: float
 
 
-@dataclass
-class VecTrainResults:
-    epoch: int
-    u0: np.ndarray
-    v0: np.ndarray
-    loss: float
-    value_loss: float
-    policy_loss: float
-    entropy_loss: float
-    grad_norm: float
-
-
-@dataclass
+@dataclass(kw_only=True)
 class ScalarTrainResults:
     epoch: int
-    u0: np.ndarray
+    v0: np.ndarray
     loss: float
-    value_loss: float
     policy_loss: float
+    value_loss: float
+    ranked_reward_loss: float
     entropy_loss: float
     grad_norm: float
 
 
-@dataclass
-class DistTrainResults:
-    epoch: int
+@dataclass(kw_only=True)
+class VecTrainResults(ScalarTrainResults):
     u0: np.ndarray
+
+
+@dataclass(kw_only=True)
+class DistTrainResults(ScalarTrainResults):
     critic_loss: float
     generator_loss: float
     gradient_penalty: float
-    policy_loss: float
-    entropy_loss: float
-    policy_grad_norm: float
 
 
 @dataclass
@@ -86,6 +75,7 @@ class PolicyOutput:
     value: np.ndarray
 
 
-TrainResults = Union[VecTrainResults, DistTrainResults]
-Episode = list[Transition]
-PolicyFunc = Callable[[State, Vector], PolicyOutput]
+TrainResults: TypeAlias = Union[VecTrainResults, DistTrainResults]
+Episode: TypeAlias = list[Transition]
+PolicyFunc: TypeAlias = Callable[[State, Vector], PolicyOutput]
+ModelOutput: TypeAlias = tuple[torch.Tensor, Optional[torch.Tensor], Optional[torch.Tensor]]

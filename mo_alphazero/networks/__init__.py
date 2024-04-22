@@ -38,7 +38,7 @@ def init_network(
             num_objectives,
             num_actions,
             target=config.target,
-            shared_hidden_dims=config.shared_hidden_dims,
+            feature_encoder_dims=config.feature_encoder_dims,
             policy_hidden_dims=config.policy_hidden_dims,
             value_hidden_dims=config.value_hidden_dims,
             activation_fn=activation_fn
@@ -50,10 +50,8 @@ def init_network(
             num_actions,
             critic_hidden_dims=config.critic_hidden_dims,
             generator_hidden_dims=config.generator_hidden_dims,
-            policy_hidden_dims=config.policy_hidden_dims,
             critic_activation_fn=get_activation_fn(config.critic_activation),
             generator_activation_fn=get_activation_fn(config.generator_activation),
-            policy_activation_fn=get_activation_fn(config.policy_activation),
             latent_space=config.latent_space,
         )
     else:

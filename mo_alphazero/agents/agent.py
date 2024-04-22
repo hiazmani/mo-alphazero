@@ -6,7 +6,7 @@ import torch.nn as nn
 
 from typing import Optional, Sequence, Iterator, Any, Callable
 from omegaconf import DictConfig, OmegaConf
-from torch.utils.data import Dataset, TensorDataset
+from torch.utils.data import Dataset, TensorDataset, DataLoader
 
 from mo_alphazero.utils.custom_types import (
     State,
@@ -166,20 +166,20 @@ class Agent:
 
     def _ranked_reward(self, dataset: Dataset) -> Dataset:
         """Implement ranked reward to score returns according to historical performance."""
-        states, accrued_rewards, policies, values = dataset[:]
+        states, accrued_rewards, policies, values = next(iter(DataLoader(dataset=dataset, batch_size=len(dataset))))
         utilities = self.scalar_values(values)
         threshold = torch.quantile(utilities, self.percentile)
         max_u = torch.max(utilities)
         ranked_utilities = torch.ones(utilities.shape, dtype=torch.float32)
         if not torch.allclose(utilities - max_u, torch.zeros(utilities.shape)):  # If not all values are the same.
             sampled = torch.bernoulli(torch.full(utilities.shape, 0.5), generator=self.torch_generator)
-            neg_idcs = utilities < threshold or (utilities == threshold and sampled)
+            neg_idcs = torch.logical_or(utilities < threshold, torch.logical_and(utilities == threshold, sampled))
             ranked_utilities[neg_idcs] = -1
 
         augmented_dataset = TensorDataset(states, accrued_rewards, policies, values, ranked_utilities)
         return augmented_dataset
 
-    def train(self) -> list[TrainResults]:
+    def train(self, dataset: Optional[Dataset] = None) -> list[TrainResults]:
         raise NotImplementedError
 
     def _init_q_transform(self) -> Callable[[Node], np.ndarray]:

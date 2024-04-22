@@ -2,8 +2,14 @@ network_type: WGAN
 target: dist
 critic_hidden_dims: [ 128, 64 ]
 generator_hidden_dims: [ 128, 64 ]
-policy_hidden_dims: [ 128, 64 ]
 critic_activation: gelu
 generator_activation: gelu
-policy_activation: gelu
 latent_space: normal
+policy_network:
+  network_type: extended_network
+  target: vector  # To avoid having problems with the (unused) value head.
+  feature_encoder_dims: [ 128, 128, 64 ]
+  policy_hidden_dims: [ 64, 32 ]
+  value_hidden_dims: [ ]
+  rr_hidden_dims: [ 64, 32 ]
+  activation: gelu

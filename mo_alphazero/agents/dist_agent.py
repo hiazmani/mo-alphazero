@@ -1,8 +1,8 @@
 import torch
 
-from typing import Any
-from omegaconf import DictConfig
-from torch.utils.data import DataLoader
+from typing import Any, Optional
+from omegaconf import DictConfig, OmegaConf
+from torch.utils.data import DataLoader, Dataset
 
 from mo_alphazero.utils.custom_types import State, Vector, DistTrainResults, Checkpoint, Episode
 from mo_alphazero.agents.scalar_agent import ScalarAgent
@@ -27,11 +27,27 @@ class DistAgent(ScalarAgent):
             critic_l2_reg: float = 1e-4,
             generator_l2_reg: float = 1e-4,
             policy_l2_reg: float = 1e-4,
+            policy_grad_clip: float = 1.0,
+            rr_coef: float = 0.5,
+            e_coef: float = 0.0,
             **kwargs: Any,
     ):
-        super().__init__(**kwargs)
+        super().__init__(
+            network_config=network_config.policy_network,
+            lr=policy_lr,
+            l2_reg=policy_l2_reg,
+            grad_clip=policy_grad_clip,
+            v_coef=0.0,
+            rr_coef=rr_coef,
+            e_coef=e_coef,
+            **kwargs
+        )
 
         # Algorithm specific parameters.
+        self.network_config = network_config
+        self.num_samples = num_samples
+        self.num_critic_updates = num_critic_updates
+        self.grad_lambda = grad_lambda
         self.wgan_epochs = wgan_epochs
         self.critic_updates = critic_updates
         self.generator_updates = generator_updates
@@ -41,50 +57,44 @@ class DistAgent(ScalarAgent):
         self.critic_l2_reg = critic_l2_reg
         self.generator_l2_reg = generator_l2_reg
         self.policy_l2_reg = policy_l2_reg
-        self.num_samples = num_samples
-        self.num_critic_updates = num_critic_updates
-        self.grad_lambda = grad_lambda
 
         # Initialise model.
-        self.model = init_network(
+        self.wgan = init_network(
             obs_dim=self.obs_dim,
             num_objectives=self.num_objectives,
             num_actions=self.num_actions,
             config=network_config
         )
         self.critic_optimiser = torch.optim.Adam(
-            self.model.critic.parameters(),
+            self.wgan.critic.parameters(),
             lr=critic_lr,
             weight_decay=critic_l2_reg
         )
         self.generator_optimiser = torch.optim.Adam(
-            self.model.generator.parameters(),
+            self.wgan.generator.parameters(),
             lr=generator_lr,
             weight_decay=generator_l2_reg
-        )
-        self.policy_optimiser = torch.optim.Adam(
-            self.model.policy.parameters(),
-            lr=policy_lr,
-            weight_decay=policy_l2_reg
         )
 
     def config(self) -> dict:
         """Get the config of the algorithm."""
         config = super().config()
+        net_config = OmegaConf.to_container(self.network_config, resolve=True)
         return {
             **config,
-            "wgan_epochs": self.wgan_epochs,
-            "critic_updates": self.critic_updates,
-            "generator_updates": self.generator_updates,
-            "critic_lr": self.critic_lr,
-            "generator_lr": self.generator_lr,
-            "policy_lr": self.policy_lr,
-            "critic_l2_reg": self.critic_l2_reg,
-            "generator_l2_reg": self.generator_l2_reg,
-            "policy_l2_reg": self.policy_l2_reg,
-            "num_samples": self.num_samples,
-            "num_critic_updates": self.num_critic_updates,
-            "grad_lambda": self.grad_lambda,
+            **net_config,
+            'num_samples': self.num_samples,
+            'num_critic_updates': self.num_critic_updates,
+            'grad_lambda': self.grad_lambda,
+            'wgan_epochs': self.wgan_epochs,
+            'critic_updates': self.critic_updates,
+            'generator_updates': self.generator_updates,
+            'critic_lr': self.critic_lr,
+            'generator_lr': self.generator_lr,
+            'policy_lr': self.policy_lr,
+            'critic_l2_reg': self.critic_l2_reg,
+            'generator_l2_reg': self.generator_l2_reg,
+            'policy_l2_reg': self.policy_l2_reg,
         }
 
     def load_last_checkpoint(self):
@@ -92,18 +102,19 @@ class DistAgent(ScalarAgent):
         if chkpt is None:
             return
 
-        self.model.load_state_dict(chkpt.models['model'])
+        self.wgan.load_state_dict(chkpt.models['wgan'])
         self.critic_optimiser.load_state_dict(chkpt.optimisers['critic'])
         self.generator_optimiser.load_state_dict(chkpt.optimisers['generator'])
-        self.policy_optimiser.load_state_dict(chkpt.optimisers['policy'])
+
+        super().load_last_checkpoint()
 
     def save_checkpoint(self):
         chkpt = Checkpoint(
-            models={'model': self.model.state_dict()},
+            models={'model': self.model.state_dict(), 'wgan': self.wgan.state_dict()},
             optimisers={
                 'critic': self.critic_optimiser.state_dict(),
                 'generator': self.generator_optimiser.state_dict(),
-                'policy': self.policy_optimiser.state_dict()
+                'optimiser': self.optimiser.state_dict(),
             }
         )
         self.checkpointer.save_checkpoint(chkpt)
@@ -121,7 +132,7 @@ class DistAgent(ScalarAgent):
         epsilon = torch.rand((real_returns.shape[0], 1), generator=self.torch_generator)
         x = epsilon * real_returns + (1 - epsilon) * fake_returns
         grads = torch.autograd.grad(
-            outputs=self.model.forward_critic(x, states, accrued_rewards),
+            outputs=self.wgan.forward_critic(x, states, accrued_rewards),
             inputs=x,
             grad_outputs=torch.ones_like(epsilon),
             create_graph=True,
@@ -138,9 +149,9 @@ class DistAgent(ScalarAgent):
             returns: torch.Tensor
     ) -> tuple[float, float]:
         """Update the critic using the WGAN update rule."""
-        samples = self.model.forward_generator(states, accrued_rewards, generator=self.torch_generator)
-        critic_samples = self.model.forward_critic(samples, states, accrued_rewards)
-        critic_returns = self.model.forward_critic(returns, states, accrued_rewards)
+        samples = self.wgan.forward_generator(states, accrued_rewards, generator=self.torch_generator)
+        critic_samples = self.wgan.forward_critic(samples, states, accrued_rewards)
+        critic_returns = self.wgan.forward_critic(returns, states, accrued_rewards)
         gradient_penalty = self._gradient_penalty(states, accrued_rewards, returns, samples)
         critic_loss = torch.mean(critic_samples - critic_returns + self.grad_lambda * gradient_penalty)
         self.critic_optimiser.zero_grad()
@@ -154,48 +165,29 @@ class DistAgent(ScalarAgent):
             accrued_rewards: torch.Tensor
     ) -> float:
         """Update the generator using the WGAN update rule."""
-        samples = self.model.forward_generator(states, accrued_rewards, generator=self.torch_generator)
-        critic_samples = self.model.forward_critic(samples, states, accrued_rewards)
+        samples = self.wgan.forward_generator(states, accrued_rewards, generator=self.torch_generator)
+        critic_samples = self.wgan.forward_critic(samples, states, accrued_rewards)
         generator_loss = -torch.mean(critic_samples)
         self.generator_optimiser.zero_grad()
         generator_loss.backward()
         self.generator_optimiser.step()
         return generator_loss.item()
 
-    def _policy_update(
-            self,
-            states: torch.Tensor,
-            accrued_rewards: torch.Tensor,
-            policies: torch.Tensor,
-    ) -> tuple[float, float, float]:
-        """Update the policy with the normal update rule."""
-        pred_logits = self.model.get_policy(states, accrued_rewards)
-        pred_log_policies = pred_logits - pred_logits.logsumexp(dim=1, keepdim=True)
-        pred_policies = torch.exp(pred_log_policies)
-        policy_loss = -torch.mean(torch.sum(policies * torch.log(pred_policies), dim=1))
-        entropy_loss = -torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
-        self.policy_optimiser.zero_grad()
-        policy_loss.backward()
-        grad_norm = self._compute_grad_norm(self.model.policy.parameters())
-        self.policy_optimiser.step()
-        return policy_loss.item(), entropy_loss.item(), grad_norm
-
-    def train(self) -> list[DistTrainResults]:
+    def train(self, dataset: Optional[Dataset] = None) -> list[DistTrainResults]:
         """Train the agent using the distributional critic."""
-        self.model.train()  # Set the model to training mode.
-        self.model.to(self.device)  # Move the model to the device.
+        self.wgan.train()  # Set the model to training mode.
+        self.wgan.to(self.device)  # Move the model to the device.
         dataset = self.buffer.load_tensor_dataset(self.checkpointer.curr_chkpt)
         dataloader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, generator=self.torch_generator)
 
         train_results_lst = []
 
-        for epoch in range(self.epochs):  # Do supervised learning epochs.
+        policy_train_results = super().train(dataset=dataset)  # The train_epochs are incremented here.
+
+        for epoch, policy_result in enumerate(policy_train_results):  # Do supervised learning epochs.
             critic_loss = 0
             generator_loss = 0
             gradient_penalty = 0
-            policy_loss = 0
-            entropy_loss = 0
-            policy_grad_norm = 0
 
             for _ in range(self.wgan_epochs):  # We only collect the loss metrics from the last WGAN epoch.
                 for i in range(self.num_critic_updates):
@@ -205,21 +197,13 @@ class DistAgent(ScalarAgent):
                 states, accrued_rewards, policies, returns = next(iter(dataloader))
                 generator_loss = self._generator_update(states, accrued_rewards)
 
-            for states, accrued_rewards, policies, returns in dataloader:
-                policy_loss, entropy_loss, policy_grad_norm = self._policy_update(states, accrued_rewards, policies)
-
             train_results = DistTrainResults(
-                epoch=self.train_epoch,
-                u0=self.policy_value(),
                 critic_loss=critic_loss,
                 generator_loss=generator_loss,
                 gradient_penalty=gradient_penalty,
-                policy_loss=policy_loss,
-                entropy_loss=entropy_loss,
-                policy_grad_norm=policy_grad_norm
+                **policy_result.__dict__
             )
             train_results_lst.append(train_results)
-            self.train_epoch += 1
 
         self.save_checkpoint()
         return train_results_lst
@@ -228,7 +212,13 @@ class DistAgent(ScalarAgent):
         """Get the logits and value of a state."""
         tensor_state = torch.tensor(state, dtype=torch.float32)
         tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
-        policy_logits, total_returns = self.model(
+        policy_logits, _, _ = self.model(
+            tensor_state,
+            tensor_ar,
+            calc_value=False,
+            calc_rr=False
+        )
+        total_returns = self.wgan(
             tensor_state,
             tensor_ar,
             num_samples=self.num_samples,
