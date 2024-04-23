@@ -6,6 +6,7 @@ from copy import deepcopy
 from typing import Any
 from torch.nn import functional as F
 
+from mo_alphazero.utils.functions import softmax
 from mo_alphazero.utils.custom_types import (
     State,
     Action,
@@ -67,8 +68,7 @@ class MOGumbelZero(Agent):
     def _improved_policy(self, node: Node) -> Policy:
         """Compute an improved policy."""
         x = node.children_prior_logits + self._sigma(node, self.calc_q_utilities(node))
-        unnormalized = np.exp(x - np.max(x))
-        return unnormalized / np.sum(unnormalized)
+        return softmax(x)
 
     def _deterministic_action_selection(self, current_node: Node) -> Action:
         """Select an action deterministically at non-root nodes."""

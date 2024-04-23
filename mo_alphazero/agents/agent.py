@@ -8,6 +8,7 @@ from typing import Optional, Sequence, Iterator, Any, Callable
 from omegaconf import DictConfig, OmegaConf
 from torch.utils.data import Dataset, TensorDataset, DataLoader
 
+from mo_alphazero.utils.functions import softmax
 from mo_alphazero.utils.custom_types import (
     State,
     Action,
@@ -214,7 +215,7 @@ class Agent:
     def _gumbel_q_utilities(self, node: Node) -> Vector:
         """Compute the Q-values using the Gumbel Q-transformation. This is also based on the implementation of MCTX."""
         q_utilities = self._raw_utilities(node.compute_total_q_values(), normalise=False)
-        prior_probs = node.children_prior_logits
+        prior_probs = softmax(node.children_prior_logits)
         visit_counts = node.children_visits
         sum_visit_counts = sum(visit_counts)
         prior_probs = np.maximum(np.finfo(prior_probs.dtype).tiny, prior_probs)

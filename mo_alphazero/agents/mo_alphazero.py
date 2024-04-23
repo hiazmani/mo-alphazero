@@ -4,6 +4,7 @@ import numpy as np
 from copy import deepcopy
 from typing import Any
 
+from mo_alphazero.utils.functions import softmax
 from mo_alphazero.utils.custom_types import (
     State,
     Action,
@@ -53,9 +54,12 @@ class MOAlphaZero(Agent):
         return -torch.mean(torch.sum(target_policies * pred_log_policies, dim=1))
 
     def _puct_action_selection(self, current_node: Node) -> Action:
-        """Compute the action according to the PUCT action selection mechanism."""
-        prior_probs = np.exp(current_node.children_prior_logits)
-        prior_probs /= np.sum(prior_probs)
+        """Compute the action according to the PUCT action selection mechanism.
+
+        Note:
+            See https://arxiv.org/pdf/1911.08265.pdf Appendix B Equation 2 for a different action selection method.
+        """
+        prior_probs = softmax(current_node.children_prior_logits)
         visits = current_node.children_visits
         q_utilities = self.calc_q_utilities(current_node)
         values = q_utilities + self.puct_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
