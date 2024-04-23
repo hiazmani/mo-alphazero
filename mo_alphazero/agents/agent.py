@@ -238,10 +238,8 @@ class Agent:
 
     def prior_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
         """Compute the policy and value using the model."""
-        policy_logprobs, value = self.get_logits_and_value(state, accrued_reward)
-        max_logprob = np.max(policy_logprobs)
-        policy = np.exp(policy_logprobs - max_logprob)
-        policy = policy / np.sum(policy)
+        logits, value = self.get_logits_and_value(state, accrued_reward)
+        policy = softmax(logits)
         policy_out = PolicyOutput(
             action=self.np_generator.choice(self.num_actions, p=policy),
             policy=policy,
