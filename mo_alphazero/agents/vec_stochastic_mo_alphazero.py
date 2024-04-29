@@ -7,4 +7,5 @@ class VecStochasticMOAlphaZero(VecMOAlphaZero, StochasticAgent):
     """A multi-objective AlphaZero agent with a vectorial critic for stochastic environments."""
 
     def __init__(self, **kwargs: Any):
-        super().__init__(agent_type="vector_stochastic_mo_alphazero", **kwargs)
+        super().__init__(**kwargs)
+        self.agent_type = "VecStochasticMOAlphaZero"

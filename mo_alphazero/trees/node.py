@@ -1,5 +1,4 @@
 from __future__ import annotations
-import torch
 import numpy as np
 from typing import Optional, Any, Dict
 from mo_alphazero.utils.custom_types import Action, Vector

@@ -1,6 +1,9 @@
 import wandb
+import time
+import datetime
 import numpy as np
 
+from omegaconf import OmegaConf
 from dataclasses import asdict
 from typing import Optional
 from mo_alphazero.utils.custom_types import RolloutResults, TrainResults
@@ -24,6 +27,8 @@ class Logger:
         self.wandb_project_name = wandb_project_name
         self.wandb_entity = wandb_entity
         self.wandb_mode = wandb_mode
+        self.start_time = None
+        self.stop_time = None
 
     def init(self, config):
         """Initialise wandb."""
@@ -48,6 +53,10 @@ class Logger:
             wandb.define_metric('mcts/eu', step_metric='checkpoint')
             wandb.define_metric('mcts/neu', step_metric='checkpoint')
 
+        self.print_log(OmegaConf.to_yaml(config, resolve=True))
+        self.start_time = time.time()
+        self.print_log(f'Experiment: {self.exp_name} - Start: {datetime.datetime.now()}')
+
     def finish(self,
                mcts_results: Optional[RolloutResults] = None,
                prior_results: Optional[RolloutResults] = None,
@@ -64,6 +73,8 @@ class Logger:
                 wandb.run.summary['greedy_eu'] = greedy_results.eu
                 wandb.run.summary['greedy_neu'] = greedy_results.neu
             wandb.finish()
+        self.stop_time = time.time()
+        self.print_log(f'Experiment duration: {self.stop_time - self.start_time:.2f} s')
 
     def print_log(self, msg: str):
         """Print a log message."""

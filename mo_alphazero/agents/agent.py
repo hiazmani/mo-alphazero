@@ -58,7 +58,6 @@ class Agent:
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
             exp_id: Optional[str] = None,
-            agent_type: str = "agent",
             **kwargs: Any,
     ):
         self.env = env
@@ -79,7 +78,7 @@ class Agent:
         self.seed = seed
         self.chkpt_dir = checkpoint_dir
         self.buffer_dir = buffer_dir
-        self.agent_type = agent_type
+        self.agent_type = None  # Should be overwritten by the subclass.
         self.exp_id = exp_id if exp_id is not None else str(uuid.uuid4())
 
         # Set the random number generators.
@@ -88,8 +87,9 @@ class Agent:
         self.torch_generator.manual_seed(self.seed)
 
         # Extract environment properties.
-        self.obs_dim = env.observation_space.shape[0]
+        assert isinstance(env.observation_space, gym.spaces.Box)
         assert isinstance(env.action_space, gym.spaces.Discrete)
+        self.obs_dim = np.prod(env.observation_space.shape)
         self.num_actions = env.action_space.n
 
         # Initialise the buffer.
@@ -324,6 +324,14 @@ class Agent:
         )
         return current_node, selection_output
 
+    def _get_valid_actions(self, state: State) -> np.ndarray:
+        """Get the valid actions in the current state."""
+        try:
+            valid_actions = self.mcts_env._legal_moves()  # Use the environment method if available.
+            return valid_actions
+        except AttributeError:
+            return np.ones(self.num_actions, dtype=bool)  # Assume all actions are valid.
+
     def _expand(self, current_node: Node, selection_output: SelectionOutput) -> Node:
         """Perform the expansion step of AlphaZero."""
         accrued_reward = current_node.accrued_reward + selection_output.reward * (self.gamma ** current_node.depth)
@@ -333,7 +341,7 @@ class Agent:
         else:
             prior_logits, value = self.get_logits_and_value(selection_output.next_state, accrued_reward)
 
-        valid_actions = np.ones(self.num_actions, dtype=bool)  # Assume all actions are valid.
+        valid_actions = self._get_valid_actions(selection_output.next_state)
         current_node = current_node.expand(
             action=selection_output.action,
             reward=selection_output.reward,

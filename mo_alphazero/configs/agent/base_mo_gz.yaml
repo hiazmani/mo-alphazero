@@ -1,4 +1,4 @@
-agent_type: mo_gz
+search_policy: mo_gz
 num_episodes: 50
 num_rollouts: 500
 add_dirichlet_noise: true

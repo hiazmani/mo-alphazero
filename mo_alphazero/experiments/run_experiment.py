@@ -198,6 +198,7 @@ if __name__ == '__main__':
         default=[
             'experiment.num_workers=1',
             'logger.use_wandb=false',
+            'environment.is_stochastic=true',
             #'agent.num_episodes=5'
         ],
         help='Override parameters from the config file.'

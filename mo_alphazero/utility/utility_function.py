@@ -50,8 +50,8 @@ class UtilityFunction:
         """Return a config dictionary."""
         return {
             "u_name": self.u_name,
-            "min_vec": self.min_vec,
-            "max_vec": self.max_vec
+            "min_vec": self.min_vec.tolist(),
+            "max_vec": self.max_vec.tolist(),
         }
 
     def normalise_utility(self, utilities: Union[np.ndarray, torch.Tensor]) -> Union[np.ndarray, torch.Tensor]:

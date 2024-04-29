@@ -68,6 +68,6 @@ class ScalarMOAlphaZero(MOAlphaZero, ScalarAgent):
             seed=seed,
             checkpoint_dir=checkpoint_dir,
             buffer_dir=buffer_dir,
-            agent_type="scalar_mo_alphazero",
             exp_id=exp_id,
         )
+        self.agent_type = "ScalarMOAlphaZero"

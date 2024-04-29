@@ -49,36 +49,36 @@ def init_agent(
         "buffer_config": config.buffer,
         **agent_params,
     }
-    if config.agent.agent_type == 'scalar_mo_az':
+    if config.agent_type == 'scalar_mo_az':
         if config.environment.is_stochastic:
             agent = ScalarStochasticMOAlphaZero(**params)
         else:
             agent = ScalarMOAlphaZero(**params)
-    elif config.agent.agent_type == 'scalar_mo_gz':
+    elif config.agent_type == 'scalar_mo_gz':
         if config.environment.is_stochastic:
             agent = ScalarStochasticMOGumbelZero(**params)
         else:
             agent = ScalarMOGumbelZero(**params)
-    elif config.agent.agent_type == 'vector_mo_az':
+    elif config.agent_type == 'vector_mo_az':
         if config.environment.is_stochastic:
             agent = VecStochasticMOAlphaZero(**params)
         else:
             agent = VecMOAlphaZero(**params)
-    elif config.agent.agent_type == 'vector_mo_gz':
+    elif config.agent_type == 'vector_mo_gz':
         if config.environment.is_stochastic:
             agent = VecStochasticMOGumbelZero(**params)
         else:
             agent = VecMOGumbelZero(**params)
-    elif config.agent.agent_type == 'dist_mo_az':
+    elif config.agent_type == 'dist_mo_az':
         if config.environment.is_stochastic:
             agent = DistStochasticMOAlphaZero(**params)
         else:
             agent = DistMOAlphaZero(**params)
-    elif config.agent.agent_type == 'dist_mo_gz':
+    elif config.agent_type == 'dist_mo_gz':
         if config.environment.is_stochastic:
             agent = DistStochasticMOGumbelZero(**params)
         else:
             agent = DistMOGumbelZero(**params)
     else:
-        raise ValueError(f'Unknown agent type: {config.agent.agent_type}')
+        raise ValueError(f'Unknown agent type: {config.agent_type}')
     return agent

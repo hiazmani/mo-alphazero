@@ -113,12 +113,9 @@ class MOGumbelZero(Agent):
                 for i in range(visits_per_action):
                     self.mcts_env = deepcopy(self.env)
                     current_node = self.tree.root
-                    current_node, action, next_state, reward, terminated, truncated, to_expand = self._select(
-                        current_node,
-                        root_action=root_action
-                    )
-                    if to_expand:
-                        current_node = self._expand(current_node, action, next_state, reward, terminated, truncated)
+                    current_node, selection_output = self._select(current_node, root_action=root_action)
+                    if selection_output.should_expand:
+                        current_node = self._expand(current_node, selection_output)
                     self._backup(current_node)
 
             scores = self._score_considered(remaining_actions, logits, gumbel_vars)

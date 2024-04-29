@@ -2,7 +2,7 @@ import numpy as np
 
 from typing import Optional, Any
 
-from mo_alphazero.utils.custom_types import Action, SelectionOutput
+from mo_alphazero.utils.custom_types import Action, State, SelectionOutput
 from mo_alphazero.trees.tree import Node
 from mo_alphazero.agents.agent import Agent
 
@@ -22,8 +22,9 @@ class StochasticAgent(Agent):
             next_state, reward, terminated, truncated, info = self.mcts_env.step(action)
             if action in current_node.children:
                 current_node = current_node.children[action]  # Extract the chance node.
-                if next_state in current_node.children:
-                    current_node = current_node.children[next_state]
+                t_next_state = tuple(next_state)
+                if t_next_state in current_node.children:
+                    current_node = current_node.children[t_next_state]
                 else:
                     break
             else:
@@ -45,20 +46,19 @@ class StochasticAgent(Agent):
 
     def _expand_decision_node(self, current_node: Node, selection_output: SelectionOutput) -> Node:
         """Expand a decision node by adding a chance node as child and then expanding it."""
-        valid_actions = np.ones(self.num_actions, dtype=bool)
         current_node = current_node.expand(  # Create a chance node
             action=selection_output.action,
             reward=np.zeros(self.num_objectives),  # Associate a zero reward with moving to a chance node.
             value=current_node.value,  # Take value of the decision node.
             children_prior_logits=np.zeros(self.num_actions),  # This should never be used.
-            valid_actions=valid_actions,
+            valid_actions=np.ones(self.obs_dim, dtype=bool),  # Assume we can go to every next state.
             node_type='chance'
         )
         return self._expand(current_node, selection_output)  # Expand the chance node too.
 
     def _expand_chance_node(self, current_node: Node, selection_output: SelectionOutput) -> Node:
         """Expand a chance node by adding a decision node as child."""
-        selection_output.action = selection_output.next_state  # The action is the next state in this case.
+        selection_output.action = np.argmax(selection_output.next_state)  # The action is the next state in this case.
         return super()._expand(current_node, selection_output)
 
     def _expand(self, current_node: Node, selection_output: SelectionOutput) -> Node:

@@ -68,6 +68,6 @@ class VecMOAlphaZero(MOAlphaZero, VecAgent):
             seed=seed,
             checkpoint_dir=checkpoint_dir,
             buffer_dir=buffer_dir,
-            agent_type="vector_mo_alphazero",
             exp_id=exp_id,
         )
+        self.agent_type = "VecMOAlphaZero"

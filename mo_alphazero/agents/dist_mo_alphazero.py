@@ -86,6 +86,6 @@ class DistMOAlphaZero(MOAlphaZero, DistAgent):
             seed=seed,
             checkpoint_dir=checkpoint_dir,
             buffer_dir=buffer_dir,
-            agent_type="dist_mo_alphazero",
             exp_id=exp_id,
         )
+        self.agent_type = "DistMOAlphaZero"

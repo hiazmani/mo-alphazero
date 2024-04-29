@@ -32,6 +32,5 @@ def load_config(args):
         override_config = OmegaConf.from_cli(args.override_config)
         config = OmegaConf.merge(config, override_config)
 
-    config.agent.agent_type = config.network.target + '_' + config.agent.agent_type  # Add the target to the agent type.
-
+    config.agent_type = config.network.target + '_' + config.agent.pop('search_policy')
     return config
