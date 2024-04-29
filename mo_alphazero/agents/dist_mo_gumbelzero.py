@@ -51,7 +51,6 @@ class DistMOGumbelZero(MOGumbelZero, DistAgent):
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            agent_type: str = "dist_mo_alphazero",
             exp_id: Optional[str] = None,
     ):
         super().__init__(
@@ -93,6 +92,6 @@ class DistMOGumbelZero(MOGumbelZero, DistAgent):
             seed=seed,
             checkpoint_dir=checkpoint_dir,
             buffer_dir=buffer_dir,
-            agent_type=agent_type,
+            agent_type="dist_mo_alphazero",
             exp_id=exp_id,
         )

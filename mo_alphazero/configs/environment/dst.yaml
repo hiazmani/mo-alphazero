@@ -1,3 +1,4 @@
 env_id: deep-sea-treasure-concave-v0
+is_stochastic: false
 gamma: 1.0
 args: null

@@ -7,4 +7,4 @@ class ScalarStochasticMOAlphaZero(ScalarMOAlphaZero, StochasticAgent):
     """A multi-objective AlphaZero agent with a scalar critic for stochastic environments."""
 
     def __init__(self, **kwargs: Any):
-        super().__init__(**kwargs)
+        super().__init__(agent_type="scalar_stochastic_mo_alphazero", **kwargs)

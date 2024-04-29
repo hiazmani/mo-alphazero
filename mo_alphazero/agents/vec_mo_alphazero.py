@@ -39,7 +39,6 @@ class VecMOAlphaZero(MOAlphaZero, VecAgent):
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            agent_type: str = "vector_mo_alphazero",
             exp_id: Optional[str] = None,
     ):
         super().__init__(
@@ -69,6 +68,6 @@ class VecMOAlphaZero(MOAlphaZero, VecAgent):
             seed=seed,
             checkpoint_dir=checkpoint_dir,
             buffer_dir=buffer_dir,
-            agent_type=agent_type,
+            agent_type="vector_mo_alphazero",
             exp_id=exp_id,
         )

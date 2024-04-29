@@ -1,4 +1,5 @@
 env_id: fishwood-v0
+is_stochastic: true
 gamma: 1.0
 args:
   fishproba: 1.0

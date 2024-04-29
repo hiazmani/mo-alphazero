@@ -39,7 +39,6 @@ class ScalarMOAlphaZero(MOAlphaZero, ScalarAgent):
             seed: int = 42,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
-            agent_type: str = "scalar_mo_alphazero",
             exp_id: Optional[str] = None,
     ):
         super().__init__(
@@ -69,6 +68,6 @@ class ScalarMOAlphaZero(MOAlphaZero, ScalarAgent):
             seed=seed,
             checkpoint_dir=checkpoint_dir,
             buffer_dir=buffer_dir,
-            agent_type=agent_type,
+            agent_type="scalar_mo_alphazero",
             exp_id=exp_id,
         )
