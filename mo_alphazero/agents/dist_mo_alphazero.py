@@ -9,7 +9,7 @@ from mo_alphazero.utility.utility_function import UtilityFunction
 
 
 class DistMOAlphaZero(MOAlphaZero, DistAgent):
-    """A multi-objective AlphaZero agent that uses a distributional critic."""
+    """A multi-objective AlphaZero agent with a distributional critic."""
 
     def __init__(
             self,

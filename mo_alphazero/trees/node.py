@@ -16,6 +16,7 @@ class Node:
             children_prior_logits: np.ndarray,
             valid_actions: np.ndarray,
             parent: Optional[Node],
+            node_type: str = 'decision',
             num_objectives: int = 2,
             gamma: float = 1.0
     ):
@@ -28,6 +29,7 @@ class Node:
         self.children_prior_logits = children_prior_logits
         self.valid_actions = valid_actions
         self.parent = parent
+        self.node_type = node_type
         self.num_objectives = num_objectives
         self.depth = 0 if parent is None else parent.depth + 1
         self.gamma = gamma
@@ -52,7 +54,8 @@ class Node:
             reward: Vector,
             value: Any,
             children_prior_logits: np.ndarray,
-            valid_actions: np.ndarray
+            valid_actions: np.ndarray,
+            node_type: str = 'decision',
     ) -> Node:
         """Add a child to the node."""
         raise NotImplementedError

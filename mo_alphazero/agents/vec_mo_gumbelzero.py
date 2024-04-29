@@ -9,7 +9,7 @@ from mo_alphazero.utility.utility_function import UtilityFunction
 
 
 class VecMOGumbelZero(MOGumbelZero, VecAgent):
-    """A multi-objective GumbelZero agent that uses an extended network and predicts expected vectors."""
+    """A multi-objective GumbelZero agent with a vectorial critic."""
 
     def __init__(
             self,

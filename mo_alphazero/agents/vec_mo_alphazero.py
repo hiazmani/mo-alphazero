@@ -9,7 +9,7 @@ from mo_alphazero.utility.utility_function import UtilityFunction
 
 
 class VecMOAlphaZero(MOAlphaZero, VecAgent):
-    """A multi-objective AlphaZero agent that uses an extended network and predicts expected vectors."""
+    """A multi-objective AlphaZero agent with a vectorial critic."""
 
     def __init__(
             self,

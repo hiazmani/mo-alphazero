@@ -9,7 +9,7 @@ from mo_alphazero.utility.utility_function import UtilityFunction
 
 
 class ScalarMOAlphaZero(MOAlphaZero, ScalarAgent):
-    """A multi-objective AlphaZero agent that uses an extended network and predicts utilities directly."""
+    """A multi-objective AlphaZero agent with a scalar critic."""
 
     def __init__(
             self,

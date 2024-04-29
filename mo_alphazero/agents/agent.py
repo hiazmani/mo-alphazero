@@ -20,6 +20,7 @@ from mo_alphazero.utils.custom_types import (
     TrainResults,
     PolicyFunc,
     PolicyOutput,
+    SelectionOutput,
 )
 from mo_alphazero.experiments.checkpointer import Checkpointer
 from mo_alphazero.data.replay_buffer import ReplayBuffer
@@ -262,65 +263,6 @@ class Agent:
     def _select_action(self, node: Node) -> Action:
         raise NotImplementedError
 
-    def _select(
-            self,
-            current_node: Node,
-            root_action: Optional[Action] = None
-    ) -> tuple[Node, Action, State, Vector, bool, bool, bool]:
-        """Perform the selection step of AlphaZero. This uses an action-selection mechanism, usually UCB."""
-        to_expand = True
-        action = root_action or self._select_action(current_node)
-        while 1:
-            next_state, reward, terminated, truncated, info = self.mcts_env.step(action)
-            if action in current_node.children:
-                current_node = current_node.children[action]
-            else:
-                break
-            if terminated or truncated:  # Only reached if the node is already expanded and the episode is finished.
-                to_expand = False
-                break
-            action = self._select_action(current_node)
-        return current_node, action, next_state, reward, terminated, truncated, to_expand
-
-    def _expand(
-            self,
-            current_node: Node,
-            action: Action,
-            next_state: State,
-            reward: Vector,
-            terminated: bool,
-            truncated: bool
-    ) -> Node:
-        """Perform the expansion step of AlphaZero."""
-        accrued_reward = current_node.accrued_reward + reward * (self.gamma ** current_node.depth)
-        if terminated:
-            prior_logits = np.zeros(self.num_actions)
-            value = self._terminal_node_value(accrued_reward)
-        else:
-            prior_logits, value = self.get_logits_and_value(next_state, accrued_reward)
-
-        valid_actions = np.ones(self.num_actions, dtype=bool)  # Assume all actions are valid.
-        current_node = current_node.expand(
-            action=action,
-            reward=reward,
-            value=value,
-            children_prior_logits=prior_logits,
-            valid_actions=valid_actions
-        )
-        return current_node
-
-    def _backup(self, current_node: Node):
-        """Perform the backup step of AlphaZero. This mimics the backup as implemented in MCTX."""
-        total_ret = current_node.value
-        while current_node.parent is not None:
-            parent_node = current_node.parent  # Parent node.
-            parent_action = current_node.parent_action  # Parent action.
-            parent_node.children_visits[parent_action] += 1  # Update visits.
-            parent_visits = np.sum(parent_node.children_visits)  # Number of total visits to the parent node.
-            parent_node.children_values[parent_action] = current_node.value  # Update the value of the child node.
-            parent_node.value = parent_node.value + (total_ret - parent_node.value) / parent_visits  # Parent update.
-            current_node = parent_node  # Update node.
-
     def _add_dirichlet_noise(self, prior_logits: Policy) -> Policy:
         dirichlet_noise = self.np_generator.dirichlet(self.dirichlet_weight * np.ones(self.num_actions))
         prior_logits = (1 - self.dirichlet_weight) * prior_logits + self.dirichlet_weight * dirichlet_noise
@@ -357,6 +299,61 @@ class Agent:
     def _terminal_node_value(self, total_reward: Vector) -> Vector:
         """Compute the value of a terminal node."""
         raise NotImplementedError
+
+    def _select(self, current_node: Node, root_action: Optional[Action] = None) -> tuple[Node, SelectionOutput]:
+        """Perform the selection step of AlphaZero. This uses an action-selection mechanism, usually UCB."""
+        should_expand = True
+        action = root_action or self._select_action(current_node)
+        while 1:
+            next_state, reward, terminated, truncated, info = self.mcts_env.step(action)
+            if action in current_node.children:
+                current_node = current_node.children[action]
+            else:
+                break
+            if terminated or truncated:  # Only reached if the node is already expanded and the episode is finished.
+                should_expand = False
+                break
+            action = self._select_action(current_node)
+        selection_output = SelectionOutput(
+            action=action,
+            next_state=next_state,
+            reward=reward,
+            terminated=terminated,
+            truncated=truncated,
+            should_expand=should_expand
+        )
+        return current_node, selection_output
+
+    def _expand(self, current_node: Node, selection_output: SelectionOutput) -> Node:
+        """Perform the expansion step of AlphaZero."""
+        accrued_reward = current_node.accrued_reward + selection_output.reward * (self.gamma ** current_node.depth)
+        if selection_output.terminated:
+            prior_logits = np.zeros(self.num_actions)
+            value = self._terminal_node_value(accrued_reward)
+        else:
+            prior_logits, value = self.get_logits_and_value(selection_output.next_state, accrued_reward)
+
+        valid_actions = np.ones(self.num_actions, dtype=bool)  # Assume all actions are valid.
+        current_node = current_node.expand(
+            action=selection_output.action,
+            reward=selection_output.reward,
+            value=value,
+            children_prior_logits=prior_logits,
+            valid_actions=valid_actions
+        )
+        return current_node
+
+    def _backup(self, current_node: Node):
+        """Perform the backup step of AlphaZero. This mimics the backup as implemented in MCTX."""
+        total_ret = current_node.value
+        while current_node.parent is not None:
+            parent_node = current_node.parent  # Parent node.
+            parent_action = current_node.parent_action  # Parent action.
+            parent_node.children_visits[parent_action] += 1  # Update visits.
+            parent_visits = np.sum(parent_node.children_visits)  # Number of total visits to the parent node.
+            parent_node.children_values[parent_action] = current_node.value  # Update the value of the child node.
+            parent_node.value = parent_node.value + (total_ret - parent_node.value) / parent_visits  # Parent update.
+            current_node = parent_node  # Update node.
 
     def search_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
         raise NotImplementedError

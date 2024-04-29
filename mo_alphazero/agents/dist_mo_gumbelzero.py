@@ -9,7 +9,7 @@ from mo_alphazero.utility.utility_function import UtilityFunction
 
 
 class DistMOGumbelZero(MOGumbelZero, DistAgent):
-    """A multi-objective AlphaZero agent that uses a distributional critic."""
+    """A multi-objective GumbelZero agent with a distributional critic."""
 
     def __init__(
             self,

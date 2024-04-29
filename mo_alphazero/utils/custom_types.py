@@ -75,6 +75,16 @@ class PolicyOutput:
     value: np.ndarray
 
 
+@dataclass
+class SelectionOutput:
+    action: Action
+    next_state: State
+    reward: Vector
+    terminated: bool
+    truncated: bool
+    should_expand: bool
+
+
 TrainResults: TypeAlias = Union[VecTrainResults, DistTrainResults]
 Episode: TypeAlias = list[Transition]
 PolicyFunc: TypeAlias = Callable[[State, Vector], PolicyOutput]

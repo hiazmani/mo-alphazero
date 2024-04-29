@@ -9,7 +9,7 @@ from mo_alphazero.utils.custom_types import (
     State,
     Action,
     Vector,
-    PolicyOutput
+    PolicyOutput,
 )
 from mo_alphazero.trees.tree import Node
 from mo_alphazero.agents.agent import Agent
@@ -72,9 +72,9 @@ class MOAlphaZero(Agent):
         for rollout in range(self.num_rollouts):
             self.mcts_env = deepcopy(self.env)
             current_node = self.tree.root
-            current_node, action, next_state, reward, terminated, truncated, to_expand = self._select(current_node)
-            if to_expand:
-                current_node = self._expand(current_node, action, next_state, reward, terminated, truncated)
+            current_node, selection_output = self._select(current_node)
+            if selection_output.should_expand:
+                current_node = self._expand(current_node, selection_output)
             self._backup(current_node)
 
         policy, value = self.tree.return_results()

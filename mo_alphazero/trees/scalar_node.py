@@ -17,6 +17,7 @@ class ScalarNode(Node):
             children_prior_logits: np.ndarray,
             valid_actions: np.ndarray,
             parent: Optional[ScalarNode],
+            node_type: str = 'decision',
             num_objectives: int = 2,
             gamma: float = 1.0
     ):
@@ -28,6 +29,7 @@ class ScalarNode(Node):
             children_prior_logits=children_prior_logits,
             valid_actions=valid_actions,
             parent=parent,
+            node_type=node_type,
             num_objectives=num_objectives,
             gamma=gamma
         )
@@ -41,7 +43,8 @@ class ScalarNode(Node):
             reward: Vector,
             value: Vector,
             children_prior_logits: np.ndarray,
-            valid_actions: np.ndarray
+            valid_actions: np.ndarray,
+            node_type: str = 'decision'
     ) -> ScalarNode:
         """Add a child to the node."""
         assert value.shape == (), "Value must be a scalar."
@@ -54,6 +57,7 @@ class ScalarNode(Node):
             children_prior_logits=children_prior_logits,
             valid_actions=valid_actions,
             parent=self,
+            node_type=node_type,
             num_objectives=self.num_objectives,
             gamma=self.gamma
         )
