@@ -16,11 +16,9 @@ class DistAgent(ScalarAgent):
             self,
             network_config: DictConfig,
             num_samples: int = 10,
-            num_critic_updates: int = 5,
             grad_lambda: float = 10.0,
             wgan_epochs: int = 100,
-            critic_updates: int = 5,
-            generator_updates: int = 1,
+            num_critic_updates: int = 5,
             critic_lr: float = 0.0001,
             generator_lr: float = 0.0001,
             policy_lr: float = 0.0001,
@@ -46,11 +44,9 @@ class DistAgent(ScalarAgent):
         # Algorithm specific parameters.
         self.network_config = network_config
         self.num_samples = num_samples
-        self.num_critic_updates = num_critic_updates
         self.grad_lambda = grad_lambda
         self.wgan_epochs = wgan_epochs
-        self.critic_updates = critic_updates
-        self.generator_updates = generator_updates
+        self.num_critic_updates = num_critic_updates
         self.critic_lr = critic_lr
         self.generator_lr = generator_lr
         self.policy_lr = policy_lr
@@ -84,11 +80,9 @@ class DistAgent(ScalarAgent):
             **config,
             **net_config,
             'num_samples': self.num_samples,
-            'num_critic_updates': self.num_critic_updates,
             'grad_lambda': self.grad_lambda,
             'wgan_epochs': self.wgan_epochs,
-            'critic_updates': self.critic_updates,
-            'generator_updates': self.generator_updates,
+            'num_critic_updates': self.num_critic_updates,
             'critic_lr': self.critic_lr,
             'generator_lr': self.generator_lr,
             'policy_lr': self.policy_lr,

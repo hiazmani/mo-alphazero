@@ -31,7 +31,7 @@ class VecMOAlphaZero(MOAlphaZero, VecAgent):
             batch_size: int = 64,
             lr: float = 1e-3,
             l2_reg: float = 1e-4,
-            grad_clip: float = 500.0,
+            grad_clip: Optional[float] = None,
             v_coef: float = 0.5,
             rr_coef: float = 0.5,
             e_coef: float = 0.0,

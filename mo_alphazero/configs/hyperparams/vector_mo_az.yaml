@@ -1,0 +1,7 @@
+q_transform: [ identity, muzero ]
+dirichlet_weight: [ 0.5, 1.0, 2.5 ]
+puct_coef: [ 2.0, 3.0 ]
+epochs: [ 1, 2, 4 ]
+batch_size: [ 32, 64, 128 ]
+lr: [1e-3, 5e-4, 1e-4]
+grad_clip: [ -1, 0.5, 1.0, 5.0 ]  # -1 means no clipping

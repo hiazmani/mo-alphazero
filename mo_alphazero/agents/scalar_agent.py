@@ -122,7 +122,8 @@ class ScalarAgent(Agent):
                 self.optimiser.zero_grad()
                 loss.backward()
                 grad_norm = self._compute_grad_norm(self.model.parameters())
-                nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip)
+                if self.grad_clip is not None and self.grad_clip >= 0.0:
+                    nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip)
                 self.optimiser.step()
 
                 # Log the metrics.

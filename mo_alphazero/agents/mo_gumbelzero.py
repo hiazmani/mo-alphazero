@@ -29,7 +29,7 @@ class MOGumbelZero(Agent):
 
     def __init__(
             self,
-            max_num_considered_actions: int = 10,
+            max_num_considered_actions: int = 16,
             gumbel_scale: float = 1.0,
             c_visit: float = 50.0,
             c_scale: float = 0.1,
