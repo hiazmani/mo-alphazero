@@ -1,8 +1,9 @@
-dirichlet_weight: [ 0.5, 1.0, 2.5 ]
-epochs: [ 1, 2, 4 ]
-wgan_epochs: [ 10, 100, 500 ]
-batch_size: [ 32, 64, 128 ]
-critic_lr: [ 1e-4, 2.5e-4, 1e-3 ]
-generator_lr: [ 1e-4, 2.5e-4, 1e-3 ]
-policy_lr: [ 1e-4, 2.5e-4, 1e-3 ]
-policy_grad_clip: [ -1, 0.5, 1.0, 5.0 ]  # -1 means no clipping
+agent:
+  dirichlet_weight: [ 0.5, 1.0, 2.5 ]
+  epochs: [ 1, 2, 4 ]
+  wgan_epochs: [ 10, 100, 500 ]
+  batch_size: [ 32, 64, 128 ]
+  critic_lr: [ 1e-4, 2.5e-4, 1e-3 ]
+  generator_lr: [ 1e-4, 2.5e-4, 1e-3 ]
+  policy_lr: [ 1e-4, 2.5e-4, 1e-3 ]
+  policy_grad_clip: [ -1, 0.5, 1.0, 5.0 ]  # -1 means no clipping

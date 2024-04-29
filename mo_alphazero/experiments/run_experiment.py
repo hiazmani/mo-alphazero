@@ -146,7 +146,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '--config_dir',
         type=str,
-        default='configs',
+        default='../configs',
         help='The directory containing the config files.'
     )
     parser.add_argument(

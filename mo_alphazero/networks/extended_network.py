@@ -75,13 +75,13 @@ class ExtendedNetwork(nn.Module):
         """Get the value from a state."""
         x = preprocess_state(state, accrued_reward)
         x = self.feature_encoder(x)
-        return self.value_head(x).squeeze()
+        return self.value_head(x).squeeze(-1)
 
     def get_ranked_rewards(self, state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
         """Get the ranked reward from a state."""
         x = preprocess_state(state, accrued_reward)
         x = self.feature_encoder(x)
-        return self.rr_head(x).squeeze()
+        return self.rr_head(x).squeeze(-1)
 
     def forward(
             self,
@@ -94,6 +94,6 @@ class ExtendedNetwork(nn.Module):
         x = preprocess_state(state, accrued_reward)
         x = self.feature_encoder(x)
         policy = self.policy_head(x)
-        value = self.value_head(x).squeeze() if calc_value else None
-        rr = self.rr_head(x).squeeze() if calc_rr else None
+        value = self.value_head(x).squeeze(-1) if calc_value else None
+        rr = self.rr_head(x).squeeze(-1) if calc_rr else None
         return policy, value, rr

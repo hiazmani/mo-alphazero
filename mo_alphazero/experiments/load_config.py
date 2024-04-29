@@ -11,11 +11,15 @@ def load_config(args):
         'network',
         'buffer',
         'logger',
+        'hyperparams',
     ]
 
     config = OmegaConf.create()
     for part in config_parts:
-        yaml_file = getattr(args, part)
+        try:
+            yaml_file = getattr(args, part)
+        except AttributeError:
+            continue
         path = f'{args.config_dir}/{part}/{yaml_file}.yaml'
         with open(path, 'r') as f:
             part_config = OmegaConf.load(f)
