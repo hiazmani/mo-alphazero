@@ -47,6 +47,8 @@ def init_agent(
         "exp_id": exp_id,
         "network_config": config.network,
         "buffer_config": config.buffer,
+        "checkpoint_dir": config.experiment.checkpoint_dir,
+        "buffer_dir": config.experiment.buffer_dir,
         **agent_params,
     }
     if config.agent_type == 'scalar_mo_az':
