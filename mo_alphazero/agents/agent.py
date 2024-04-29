@@ -347,7 +347,8 @@ class Agent:
             reward=selection_output.reward,
             value=value,
             children_prior_logits=prior_logits,
-            valid_actions=valid_actions
+            valid_actions=valid_actions,
+            node_type='decision'
         )
         return current_node
 

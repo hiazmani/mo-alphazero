@@ -170,7 +170,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '--utility_function',
         type=str,
-        default='dp_01_99',
+        default='dp_99_01',
         help='The config file for the utility function.'
     )
     parser.add_argument(

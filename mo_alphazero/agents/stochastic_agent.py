@@ -22,9 +22,9 @@ class StochasticAgent(Agent):
             next_state, reward, terminated, truncated, info = self.mcts_env.step(action)
             if action in current_node.children:
                 current_node = current_node.children[action]  # Extract the chance node.
-                t_next_state = tuple(next_state)
-                if t_next_state in current_node.children:
-                    current_node = current_node.children[t_next_state]
+                next_state_action = np.argmax(next_state)
+                if next_state_action in current_node.children:
+                    current_node = current_node.children[next_state_action]  # Extract the decision node.
                 else:
                     break
             else:
