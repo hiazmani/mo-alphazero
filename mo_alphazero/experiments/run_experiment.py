@@ -192,7 +192,7 @@ if __name__ == '__main__':
         help='The config file for the logger.'
     )
     parser.add_argument(
-        '--override-config',
+        '--override_config',
         nargs="+",
         type=str,
         default=[

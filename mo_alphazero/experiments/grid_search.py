@@ -61,13 +61,13 @@ if __name__ == '__main__':
     parser.add_argument(
         '--agent',
         type=str,
-        default='dist_mo_gz',
+        default='scalar_mo_gz',
         help='The config file for the agent.'
     )
     parser.add_argument(
         '--network',
         type=str,
-        default='wgan',
+        default='scalar',
         help='The config file for the network.'
     )
     parser.add_argument(
@@ -97,11 +97,11 @@ if __name__ == '__main__':
     parser.add_argument(
         '--hyperparams',
         type=str,
-        default='dist_mo_gz',
+        default='scalar_mo_gz',
         help='The config file for the hyperparameters.'
     )
     parser.add_argument(
-        '--override-config',
+        '--override_config',
         nargs="+",
         type=str,
         default=[],
