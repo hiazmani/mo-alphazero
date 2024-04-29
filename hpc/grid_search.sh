@@ -35,7 +35,7 @@ python3 ${PROJ_DIR}/experiments/grid_search.py \
   --exp_id ${SLURM_ARRAY_TASK_ID} \
   --offset 0 \
   --config_dir ${PROJ_DIR}/configs \
-  --experiment cluster \
+  --experiment hpc \
   --agent scalar_mo_gz \
   --network scalar \
   --utility_function dp_99_01 \
