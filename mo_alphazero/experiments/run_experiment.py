@@ -1,10 +1,10 @@
-import argparse
 import uuid
 import multiprocessing
 
 from omegaconf import DictConfig, OmegaConf
 from mo_alphazero.agents import init_agent
 from mo_alphazero.experiments.logger import Logger
+from mo_alphazero.experiments.parser import get_experiment_parser
 from mo_alphazero.experiments.load_config import load_config
 from mo_alphazero.utils.custom_types import RolloutResults, TrainResults
 
@@ -142,67 +142,7 @@ def run_experiment(config: DictConfig):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Run an experiment.')
-    parser.add_argument(
-        '--config_dir',
-        type=str,
-        default='../configs',
-        help='The directory containing the config files.'
-    )
-    parser.add_argument(
-        '--experiment',
-        type=str,
-        default='local',
-        help='The config file for the experiment.'
-    )
-    parser.add_argument(
-        '--agent',
-        type=str,
-        default='scalar_mo_gz',
-        help='The config file for the agent.'
-    )
-    parser.add_argument(
-        '--network',
-        type=str,
-        default='scalar',
-        help='The config file for the network.'
-    )
-    parser.add_argument(
-        '--utility_function',
-        type=str,
-        default='dp_99_01',
-        help='The config file for the utility function.'
-    )
-    parser.add_argument(
-        '--environment',
-        type=str,
-        default='dst',
-        help='The config file for the environment.'
-    )
-    parser.add_argument(
-        '--buffer',
-        type=str,
-        default='base',
-        help='The config file for the buffer.'
-    )
-    parser.add_argument(
-        '--logger',
-        type=str,
-        default='no_log',
-        help='The config file for the logger.'
-    )
-    parser.add_argument(
-        '--override_config',
-        nargs="+",
-        type=str,
-        default=[
-            'experiment.num_workers=1',
-            'logger.use_wandb=false',
-            'environment.is_stochastic=true',
-            #'agent.num_episodes=5'
-        ],
-        help='Override parameters from the config file.'
-    )
+    parser = get_experiment_parser()
     args = parser.parse_args()
     config = load_config(args)
     run_experiment(config)

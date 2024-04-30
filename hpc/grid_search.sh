@@ -17,12 +17,15 @@ module load wandb/0.13.4-GCCcore-11.3.0
 export OMP_NUM_THREADS=1
 
 # Define variables.
-PROJ_DIR="${VSC_HOME}/mo-alphazero/mo_alphazero"
+MO_AZ_DIR="${VSC_HOME}/mo-alphazero"
+PROJ_DIR="${MO_AZ_DIR}/mo_alphazero"
 CHKPT_DIR="${VSC_SCRATCH}/checkpoints"
 BUFFER_DIR="${VSC_SCRATCH}/replay_buffers"
 
-# Set pythonpath
-export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/ipro"
+# Get the experiment id.
+NUM_LINES=$(wc -l <${MO_AZ_DIR}/sweep_ids.txt)
+LINE=$((${SLURM_ARRAY_TASK_ID} % ${NUM_LINES} + 1))
+SWEEP_ID=$(head -${LINE} ${MO_AZ_DIR}/sweep_ids.txt | tail -1)
 
 # Set pythonpath
 export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
@@ -31,16 +34,4 @@ export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
 export WANDB_DIR=$VSC_SCRATCH
 
 # Run the experiments.
-python3 ${PROJ_DIR}/experiments/grid_search.py \
-  --exp_id ${SLURM_ARRAY_TASK_ID} \
-  --offset 0 \
-  --config_dir ${PROJ_DIR}/configs \
-  --experiment hpc \
-  --agent scalar_mo_gz \
-  --network scalar \
-  --utility_function dp_99_01 \
-  --environment dst \
-  --buffer base \
-  --logger base \
-  --hyperparams scalar_mo_gz \
-  --override_config experiment.checkpoint_dir="${CHKPT_DIR}" experiment.buffer_dir="${BUFFER_DIR}"
+python3 ${PROJ_DIR}/experiments/grid_search.py --sweep_id ${SWEEP_ID}

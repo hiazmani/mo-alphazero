@@ -5,4 +5,4 @@ num_train_iters: 100
 checkpoint_dir: checkpoints
 buffer_dir: replay_buffers
 evals: [ mcts, prior, greedy ]
-eval_episodes: ${..num_episodes}
+eval_episodes: ${agent.num_episodes}
