@@ -17,15 +17,15 @@ module load wandb/0.13.4-GCCcore-11.3.0
 export OMP_NUM_THREADS=1
 
 # Define variables.
-MO_AZ_DIR="${VSC_HOME}/mo-alphazero"
-PROJ_DIR="${MO_AZ_DIR}/mo_alphazero"
+PROJ_DIR="${VSC_HOME}/mo-alphazero"
+MO_AZ_DIR="${PROJ_DIR}/mo_alphazero"
 CHKPT_DIR="${VSC_SCRATCH}/checkpoints"
 BUFFER_DIR="${VSC_SCRATCH}/replay_buffers"
 
 # Get the experiment id.
-NUM_LINES=$(wc -l <${MO_AZ_DIR}/sweep_ids.txt)
+NUM_LINES=$(wc -l <${PROJ_DIR}/hpc/sweep_ids.txt)
 LINE=$((${SLURM_ARRAY_TASK_ID} % ${NUM_LINES} + 1))
-SWEEP_ID=$(head -${LINE} ${MO_AZ_DIR}/sweep_ids.txt | tail -1)
+SWEEP_ID=$(head -${LINE} ${PROJ_DIR}/hpc/sweep_ids.txt | tail -1)
 
 # Set pythonpath
 export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
@@ -34,4 +34,4 @@ export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
 export WANDB_DIR=$VSC_SCRATCH
 
 # Run the experiments.
-python3 ${PROJ_DIR}/experiments/grid_search.py --sweep_id ${SWEEP_ID}
+python3 ${MO_AZ_DIR}/experiments/grid_search.py --sweep_id ${SWEEP_ID}
