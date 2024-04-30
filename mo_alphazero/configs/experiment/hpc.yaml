@@ -1,5 +1,5 @@
 seed: 1
-num_workers: 20
+num_workers: 1
 chunk_size: 20
 num_train_iters: 100
 checkpoint_dir: checkpoints

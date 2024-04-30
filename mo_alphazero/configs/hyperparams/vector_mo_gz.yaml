@@ -1,6 +1,12 @@
-agent:
-  dirichlet_weight: [ 0.5, 1.0, 2.5 ]
-  epochs: [ 1, 2, 4 ]
-  batch_size: [ 32, 64, 128 ]
-  lr: [1e-3, 5e-4, 1e-4]
-  grad_clip: [ -1, 0.5, 1.0, 5.0 ]  # -1 means no clipping
+name: vector_mo_gz
+method: grid
+metric:
+  name: mcts/eu
+  goal: maximize
+parameters:
+  agent:
+    dirichlet_weight: [ 0.5, 1.0, 2.5 ]
+    epochs: [ 1, 2, 4 ]
+    batch_size: [ 32, 64, 128 ]
+    lr: [1e-3, 5e-4, 1e-4]
+    grad_clip: [ -1, 0.5, 1.0, 5.0 ]  # -1 means no clipping
