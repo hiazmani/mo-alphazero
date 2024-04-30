@@ -27,6 +27,9 @@ NUM_LINES=$(wc -l <${PROJ_DIR}/hpc/sweep_ids.txt)
 LINE=$((${SLURM_ARRAY_TASK_ID} % ${NUM_LINES} + 1))
 SWEEP_ID=$(head -${LINE} ${PROJ_DIR}/hpc/sweep_ids.txt | tail -1)
 
+# Sleep for a random number of seconds to avoid overloading the file system and/or wandb.
+sleep $((($RANDOM % 100) + 1))s
+
 # Set pythonpath
 export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
 
@@ -34,4 +37,7 @@ export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
 export WANDB_DIR=$VSC_SCRATCH
 
 # Run the experiments.
-python3 ${MO_AZ_DIR}/experiments/grid_search.py --sweep_id ${SWEEP_ID}
+python3 ${MO_AZ_DIR}/experiments/grid_search.py \
+ --sweep_id ${SWEEP_ID} \
+ --experiment hpc_synchronous \
+ --override_config experiment.checkpoint_dir=${CHKPT_DIR} experiment.buffer_dir=${BUFFER_DIR}

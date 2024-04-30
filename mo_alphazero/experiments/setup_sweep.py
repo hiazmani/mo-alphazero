@@ -43,6 +43,7 @@ if __name__ == "__main__":
     parser = get_hyperparams_parser()
     args = parser.parse_args()
     config = load_config(args)
+    del config.experiment  # This is not part of the sweep config.
     sweep_config = config.pop('hyperparams')
     sweep_id = create_sweep(config, sweep_config)
     print(f"Sweep ID: {sweep_id}")

@@ -4,7 +4,7 @@ import multiprocessing
 from omegaconf import DictConfig, OmegaConf
 from mo_alphazero.agents import init_agent
 from mo_alphazero.experiments.logger import Logger
-from mo_alphazero.experiments.parser import get_experiment_parser
+from mo_alphazero.experiments.parser import get_run_parser
 from mo_alphazero.experiments.load_config import load_config
 from mo_alphazero.utils.custom_types import RolloutResults, TrainResults
 
@@ -142,7 +142,7 @@ def run_experiment(config: DictConfig):
 
 
 if __name__ == '__main__':
-    parser = get_experiment_parser()
+    parser = get_run_parser()
     args = parser.parse_args()
     config = load_config(args)
     run_experiment(config)
