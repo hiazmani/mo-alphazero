@@ -12,6 +12,7 @@ def run_hp_search(exp_config: DictConfig) -> Any:
     """Simple function to extract the config and run the experiment."""
     run = wandb.init()
     config = OmegaConf.merge(OmegaConf.create(dict(run.config)), exp_config)
+    config.logger.use_wandb = True  # Always use wandb for hyperparameter search.
     return run_experiment(config)
 
 

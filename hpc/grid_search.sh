@@ -28,7 +28,7 @@ LINE=$((${SLURM_ARRAY_TASK_ID} % ${NUM_LINES} + 1))
 SWEEP_ID=$(head -${LINE} ${PROJ_DIR}/hpc/sweep_ids.txt | tail -1)
 
 # Sleep for a random number of seconds to avoid overloading the file system and/or wandb.
-sleep $((($RANDOM % 100) + 1))s
+sleep $((($RANDOM % 200) + 1))s
 
 # Set pythonpath
 export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
