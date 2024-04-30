@@ -23,7 +23,7 @@ CHKPT_DIR="${VSC_SCRATCH}/checkpoints"
 BUFFER_DIR="${VSC_SCRATCH}/replay_buffers"
 
 # Get the experiment id.
-NUM_LINES=$(wc -l <${PROJ_DIR}/hpc/sweep_ids.txt)
+NUM_LINES=$(wc -l <"${PROJ_DIR}"/hpc/sweep_ids.txt)
 LINE=$((${SLURM_ARRAY_TASK_ID} % ${NUM_LINES} + 1))
 SWEEP_ID=$(head -${LINE} ${PROJ_DIR}/hpc/sweep_ids.txt | tail -1)
 
@@ -38,6 +38,7 @@ export WANDB_DIR=$VSC_SCRATCH
 
 # Run the experiments.
 python3 ${MO_AZ_DIR}/experiments/grid_search.py \
- --sweep_id ${SWEEP_ID} \
- --experiment hpc_synchronous \
- --override_config experiment.checkpoint_dir=${CHKPT_DIR} experiment.buffer_dir=${BUFFER_DIR}
+  --sweep_id "${SWEEP_ID}" \
+  --config_dir "${MO_AZ_DIR}"/configs \
+  --experiment hpc_synchronous \
+  --override_config experiment.checkpoint_dir="${CHKPT_DIR}" experiment.buffer_dir="${BUFFER_DIR}"
