@@ -6,12 +6,16 @@ metric:
 parameters:
   agent:
     dirichlet_weight:
-      values: [ 0.5, 1.0, 2.5 ]
+      values: [ 1.0, 2.5 ]
     epochs:
       values: [ 1, 2, 4 ]
     batch_size:
-      values: [ 32, 64, 128 ]
+      values: [ 64, 128 ]
     lr:
       values: [ 1e-3, 5e-4, 1e-4 ]
     grad_clip:
-      values: [ -1, 0.5, 1.0, 5.0 ]  # -1 means no clipping
+      values: [ -1, 1.0]  # -1 means no clipping
+    rr_coef:
+      values: [ 0.1, 0.3, 0.5 ]
+    v_coef:
+      values: [ 0.3, 0.5 ]
