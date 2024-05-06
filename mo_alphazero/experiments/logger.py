@@ -58,20 +58,20 @@ class Logger:
         self.print_log(f'Experiment: {self.exp_name} - Start: {datetime.datetime.now()}')
 
     def finish(self,
-               mcts_results: Optional[RolloutResults] = None,
-               prior_results: Optional[RolloutResults] = None,
-               greedy_results: Optional[RolloutResults] = None):
+               mcts: Optional[RolloutResults] = None,
+               prior: Optional[RolloutResults] = None,
+               greedy: Optional[RolloutResults] = None):
         """Close wandb."""
         if self.use_wandb:
-            if mcts_results is not None:
-                wandb.run.summary['mcts_eu'] = mcts_results.eu
-                wandb.run.summary['mcts_neu'] = mcts_results.neu
-            if prior_results is not None:
-                wandb.run.summary['prior_eu'] = prior_results.eu
-                wandb.run.summary['prior_neu'] = prior_results.neu
-            if greedy_results is not None:
-                wandb.run.summary['greedy_eu'] = greedy_results.eu
-                wandb.run.summary['greedy_neu'] = greedy_results.neu
+            if mcts is not None:
+                wandb.run.summary['mcts_eu'] = mcts.eu
+                wandb.run.summary['mcts_neu'] = mcts.neu
+            if prior is not None:
+                wandb.run.summary['prior_eu'] = prior.eu
+                wandb.run.summary['prior_neu'] = prior.neu
+            if greedy is not None:
+                wandb.run.summary['greedy_eu'] = greedy.eu
+                wandb.run.summary['greedy_neu'] = greedy.neu
             wandb.finish()
         self.stop_time = time.time()
         self.print_log(f'Experiment duration: {self.stop_time - self.start_time:.2f} s')
