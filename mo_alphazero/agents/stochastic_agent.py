@@ -38,8 +38,7 @@ class StochasticAgent(Agent):
             action=action,
             next_state=next_state,
             reward=reward,
-            terminated=terminated,
-            truncated=truncated,
+            done=terminated or truncated,
             should_expand=should_expand
         )
         return current_node, selection_output
@@ -54,7 +53,7 @@ class StochasticAgent(Agent):
             valid_actions=np.ones(self.obs_dim, dtype=bool),  # Assume we can go to every next state.
             node_type='chance'
         )
-        return self._expand(current_node, selection_output)  # Expand the chance node too.
+        return self._expand_chance_node(current_node, selection_output)  # Expand the chance node too.
 
     def _expand_chance_node(self, current_node: Node, selection_output: SelectionOutput) -> Node:
         """Expand a chance node by adding a decision node as child."""

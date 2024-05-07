@@ -80,8 +80,7 @@ class SelectionOutput:
     action: Action
     next_state: State
     reward: Vector
-    terminated: bool
-    truncated: bool
+    done: bool
     should_expand: bool
 
 

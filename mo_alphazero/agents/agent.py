@@ -318,8 +318,7 @@ class Agent:
             action=action,
             next_state=next_state,
             reward=reward,
-            terminated=terminated,
-            truncated=truncated,
+            done=terminated or truncated,
             should_expand=should_expand
         )
         return current_node, selection_output
@@ -335,7 +334,7 @@ class Agent:
     def _expand(self, current_node: Node, selection_output: SelectionOutput) -> Node:
         """Perform the expansion step of AlphaZero."""
         accrued_reward = current_node.accrued_reward + selection_output.reward * (self.gamma ** current_node.depth)
-        if selection_output.terminated:
+        if selection_output.done:
             prior_logits = np.zeros(self.num_actions)
             value = self._terminal_node_value(accrued_reward)
         else:

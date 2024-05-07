@@ -8,6 +8,6 @@ policy_lr: 0.0001
 critic_l2_reg: 1e-4
 generator_l2_reg: 1e-4
 policy_l2_reg: 1e-4
-policy_grad_clip: 1.0
+policy_grad_clip: null
 rr_coef: 0.5
 e_coef: 0.0

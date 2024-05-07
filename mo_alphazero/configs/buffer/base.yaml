@@ -1,3 +1,3 @@
-keep_iters: 5
+keep_iters: 2
 real_frac: 1.0
 real_frac_decay: 1.0

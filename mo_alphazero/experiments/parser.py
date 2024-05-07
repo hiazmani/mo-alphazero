@@ -24,10 +24,6 @@ def add_override_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentPar
         nargs="+",
         type=str,
         default=[
-            'experiment.num_workers=1',
-            'logger.use_wandb=false',
-            'environment.is_stochastic=true',
-            # 'agent.num_episodes=5'
         ],
         help='Override parameters from the config file.'
     )
