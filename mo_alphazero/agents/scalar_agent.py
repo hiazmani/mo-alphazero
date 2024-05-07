@@ -21,7 +21,7 @@ class ScalarAgent(Agent):
             network_config: DictConfig,
             lr: float = 0.0001,
             l2_reg: float = 1e-4,
-            grad_clip: float = 1.0,
+            grad_clip: float = None,
             v_coef: float = 0.5,
             rr_coef: float = 0.5,
             e_coef: float = 0.0,
@@ -115,7 +115,7 @@ class ScalarAgent(Agent):
                 policy_loss = self._policy_loss(policies, pred_policies, pred_log_policies)
                 value_loss = F.mse_loss(pred_values, values)
                 rr_loss = F.mse_loss(pred_rr, ranked_utilities)
-                entropy_loss = -torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
+                entropy_loss = torch.mean(torch.sum(pred_policies * pred_log_policies, dim=1))
                 loss = policy_loss + self.v_coef * value_loss + self.rr_coef * rr_loss + self.e_coef * entropy_loss
 
                 # Perform update.
