@@ -3,6 +3,7 @@ import gymnasium as gym
 import mo_gymnasium as mo_gym
 
 from mo_alphazero.environments.one_hot_wrapper import OneHotObservations
+from mo_alphazero.environments.sticky_actions_wrapper import StickyActionsWrapper
 from gymnasium.wrappers import TimeLimit
 from typing import Optional
 
@@ -40,12 +41,20 @@ def min_max_vec(env_id: str) -> tuple[np.ndarray, np.ndarray]:
     return min_vec, max_vec
 
 
-def make_env(env_id: str, gamma: float = 1.0, env_args: Optional[dict] = None) -> tuple[gym.Env, int]:
+def make_env(
+        env_id: str,
+        gamma: float = 1.0,
+        env_args: Optional[dict] = None,
+        sticky_actions: bool = False,
+        sticky_action_probability: float = 0.25,
+) -> tuple[gym.Env, int]:
     """Create the environment."""
     env_args = env_args or {}
     env = mo_gym.make(env_id, **env_args)
     if env_id == 'deep-sea-treasure-concave-v0' or env_id == 'fishwood-v0':
         env = OneHotObservations(env)
+    if sticky_actions:
+        env = StickyActionsWrapper(env, sticky_action_probability=sticky_action_probability)
     env = TimeLimit(env, max_episode_steps=default_timesteps(env_id))
     env = mo_gym.MORecordEpisodeStatistics(env, gamma=gamma)
     env.env_id = env_id
