@@ -10,8 +10,6 @@ parameters:
     epochs:
       values: [ 1, 2, 4 ]
     batch_size:
-      values: [ 32, 64, 128 ]
+      values: [ 64, 128, 256 ]
     lr:
       values: [ 1e-3, 5e-4, 1e-4 ]
-    grad_clip:
-      values: [ -1, 0.5, 1.0, 5.0 ]  # -1 means no clipping

@@ -5,7 +5,7 @@ add_dirichlet_noise: true
 dirichlet_weight: 2.5
 temp: 1.0
 epochs: 2
-batch_size: 64
+batch_size: 128
 device: cpu
 puct_coef: 3.0
 q_transform: identity

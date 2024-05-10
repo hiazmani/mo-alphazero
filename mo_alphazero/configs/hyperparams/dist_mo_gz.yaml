@@ -12,12 +12,10 @@ parameters:
     wgan_epochs:
       values: [ 10, 100, 500 ]
     batch_size:
-      values: [ 32, 64, 128 ]
+      values: [ 64, 128, 256 ]
     critic_lr:
       values: [ 1e-4, 2.5e-4, 1e-3 ]
     generator_lr:
       values: [ 1e-4, 2.5e-4, 1e-3 ]
     policy_lr:
       values: [ 1e-4, 2.5e-4, 1e-3 ]
-    policy_grad_clip:
-      values: [ -1, 0.5, 1.0, 5.0 ]  # -1 means no clipping

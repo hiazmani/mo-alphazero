@@ -5,7 +5,7 @@ add_dirichlet_noise: true
 dirichlet_weight: 2.5
 temp: 1.0
 epochs: 2
-batch_size: 64
+batch_size: 128
 device: cpu
 max_num_considered_actions: 16
 gumbel_scale: 1.0

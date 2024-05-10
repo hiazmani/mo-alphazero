@@ -2,5 +2,5 @@ env_id: deep-sea-treasure-concave-v0
 is_stochastic: true
 gamma: 1.0
 args: null
-sticky_actions: true
+sticky_actions: false
 sticky_action_probability: 0.25
