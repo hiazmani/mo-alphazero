@@ -3,6 +3,7 @@ num_workers: 1
 chunk_size: 20
 num_train_iters: 100
 checkpoint_dir: checkpoints
+checkpoint_freq: 10
 buffer_dir: replay_buffers
 evals: [ mcts, prior, greedy ]
 eval_episodes: ${agent.num_episodes}
