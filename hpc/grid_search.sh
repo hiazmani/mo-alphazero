@@ -9,10 +9,10 @@
 #SBATCH --array=1-432
 
 # Load the necessary modules.
-module load Python/3.10.4-GCCcore-11.3.0
-module load SciPy-bundle/2022.05-foss-2022a
-module load PyTorch/1.12.0-foss-2022a
-module load wandb/0.13.4-GCCcore-11.3.0
+module load Python/3.10.4-GCCcore-11.3.0 \
+  SciPy-bundle/2022.05-foss-2022a \
+  PyTorch/1.12.0-foss-2022a \
+  wandb/0.13.4-GCCcore-11.3.0
 
 export OMP_NUM_THREADS=1
 
@@ -35,6 +35,9 @@ export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
 
 # Set wandb directory.
 export WANDB_DIR=$VSC_SCRATCH
+
+# Load the virtual environment.
+source "${PROJ_DIR}/venv/bin/activate"
 
 # Run the experiments.
 python3 ${MO_AZ_DIR}/experiments/grid_search.py \
