@@ -10,10 +10,12 @@ class Checkpointer:
     def __init__(
             self,
             exp_id: str,
+            checkpoint_freq: int = 10,
             checkpoint_dir: str = "checkpoints",
     ):
         """Initialise the checkpointer."""
         self.exp_id = exp_id
+        self.chkpt_freq = checkpoint_freq
         self.chkpt_dir_name = checkpoint_dir
         self.exp_chkpt_dir = self._get_dir(self.chkpt_dir_name, self.exp_id)
 
@@ -53,6 +55,8 @@ class Checkpointer:
     def save_checkpoint(self, chkpt: Checkpoint):
         """Save a new checkpoint to a file."""
         new_chkpt = self.curr_chkpt + 1
+        if new_chkpt % self.chkpt_freq != 0:
+            return
         chkpt_dir = self._get_dir(self.exp_chkpt_dir, new_chkpt)
         os.makedirs(chkpt_dir, exist_ok=True)
         chkpt_path = os.path.join(chkpt_dir, f'chkpt.pt')

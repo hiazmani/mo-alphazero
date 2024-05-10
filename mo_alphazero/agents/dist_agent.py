@@ -199,7 +199,6 @@ class DistAgent(ScalarAgent):
             )
             train_results_lst.append(train_results)
 
-        self.save_checkpoint()
         return train_results_lst
 
     def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Vector, Vector]:

@@ -50,7 +50,6 @@ def run_single_worker(config: DictConfig):
         logger.log_checkpoint(rollout_results)
         train_results = agent.train()
         logger.log_train(train_results)
-        agent.load_last_checkpoint()
 
     results = {}
     for eval_type in config.experiment.evals:
