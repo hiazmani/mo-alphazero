@@ -2,7 +2,7 @@ import wandb
 
 from omegaconf import DictConfig, OmegaConf
 
-from mo_alphazero.experiments.parser import get_hyperparams_parser
+from mo_alphazero.experiments.parser import get_sweep_parser
 from mo_alphazero.experiments.load_config import load_config
 
 
@@ -40,7 +40,7 @@ def create_sweep(config: DictConfig, sweep_config: DictConfig) -> str:
 
 
 if __name__ == "__main__":
-    parser = get_hyperparams_parser()
+    parser = get_sweep_parser()
     args = parser.parse_args()
     config = load_config(args)
     del config.experiment  # This is not part of the sweep config.

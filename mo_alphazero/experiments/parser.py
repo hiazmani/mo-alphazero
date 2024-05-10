@@ -74,7 +74,7 @@ def get_run_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def get_hyperparams_parser() -> argparse.ArgumentParser:
+def get_sweep_parser() -> argparse.ArgumentParser:
     """Get the parser for the hyperparameter sweep."""
     parser = get_run_parser()
     parser.description = 'Create a hyperparameter sweep.'
