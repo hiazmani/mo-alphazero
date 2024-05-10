@@ -1,3 +1,5 @@
+import os
+import time
 import wandb
 
 from omegaconf import DictConfig, OmegaConf
@@ -39,6 +41,16 @@ def create_sweep(config: DictConfig, sweep_config: DictConfig) -> str:
     return sweep_id
 
 
+def save_sweep_id(sweep_config: DictConfig, sweep_id: str, sweep_dir='./sweeps'):
+    """Save the sweep ID to the config file."""
+    sweep_name = sweep_config.name
+    sweep_path = os.path.join(sweep_dir, f"{sweep_name}_{time.strftime('%Y%m%d_%H%M%S')}.txt")
+    os.makedirs(sweep_dir, exist_ok=True)
+    with open(sweep_path, 'w') as f:
+        f.write(sweep_id)
+    print('Sweep ID saved to:', sweep_path)
+
+
 if __name__ == "__main__":
     parser = get_sweep_parser()
     args = parser.parse_args()
@@ -47,3 +59,4 @@ if __name__ == "__main__":
     sweep_config = config.pop('hyperparams')
     sweep_id = create_sweep(config, sweep_config)
     print(f"Sweep ID: {sweep_id}")
+    save_sweep_id(sweep_config, sweep_id)
