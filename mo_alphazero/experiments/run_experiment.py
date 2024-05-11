@@ -47,9 +47,11 @@ def run_single_worker(config: DictConfig):
 
     for i in range(config.experiment.num_train_iters):
         rollout_results = agent.collect_episodes()
-        logger.log_checkpoint(rollout_results)
+        logger.log_rollouts(i, rollout_results)
         train_results = agent.train()
         logger.log_train(train_results)
+        if i % config.experiment.checkpoint_freq == 0:
+            agent.save_checkpoint()
 
     results = {}
     for eval_type in config.experiment.evals:
@@ -84,7 +86,9 @@ def train_worker(worker_input: tuple[DictConfig, str, str]) -> list[TrainResults
     config, exp_id, job = worker_input
     agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
     agent.load_last_checkpoint()
-    return agent.train()
+    train_results = agent.train()
+    agent.save_checkpoint()  # Save a checkpoint every training iter so that new collectors can load it from memory.
+    return train_results
 
 
 def train_or_wait_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutResults | list[TrainResults]:
@@ -103,7 +107,6 @@ def run_multi_worker(config: DictConfig):
     logger_agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
     logger = init_logger(config)
     logger.init(logger_agent.config())
-    logger_agent.load_last_checkpoint()
 
     # Override the number of episodes to divide the work among the workers.
     assigned_episodes = config.agent.num_episodes // config.experiment.num_workers
@@ -118,10 +121,9 @@ def run_multi_worker(config: DictConfig):
         for i in range(config.experiment.num_train_iters):
             rollout_results_lst = pool.map(collector_worker, collect_mcts_inputs)
             rollout_results = process_results(rollout_results_lst)
-            logger.log_checkpoint(rollout_results)
+            logger.log_rollouts(i, rollout_results)
             train_results = pool.map(train_or_wait_worker, train_inputs)[0]
             logger.log_train(train_results)
-            logger_agent.load_last_checkpoint()
 
         results = {}
         for eval_type in config.experiment.evals:

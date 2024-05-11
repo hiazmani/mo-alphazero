@@ -55,7 +55,6 @@ class Agent:
             batch_size: int = 32,
             device: str = "cpu",
             seed: int = 42,
-            checkpoint_freq: int = 10,
             checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
             exp_id: Optional[str] = None,
@@ -77,7 +76,6 @@ class Agent:
         self.batch_size = batch_size
         self.device = device
         self.seed = seed
-        self.ckpt_freq = checkpoint_freq
         self.chkpt_dir = checkpoint_dir
         self.buffer_dir = buffer_dir
         self.agent_type = None  # Should be overwritten by the subclass.
@@ -106,7 +104,7 @@ class Agent:
         )
 
         # Initialise the checkpointer.
-        self.checkpointer = Checkpointer(exp_id=exp_id, checkpoint_freq=self.ckpt_freq, checkpoint_dir=self.chkpt_dir)
+        self.checkpointer = Checkpointer(exp_id=exp_id, checkpoint_dir=self.chkpt_dir)
 
         # Initialise agent components.
         self.calc_q_utilities = self._init_q_transform()

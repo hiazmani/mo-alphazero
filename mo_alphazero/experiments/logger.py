@@ -6,7 +6,8 @@ import numpy as np
 from omegaconf import OmegaConf
 from dataclasses import asdict
 from typing import Optional
-from mo_alphazero.utils.custom_types import RolloutResults, TrainResults
+from mo_alphazero.utils.custom_types import RolloutResults, TrainResults, ScalarTrainResults, VecTrainResults, \
+    DistTrainResults
 
 
 class Logger:
@@ -27,8 +28,18 @@ class Logger:
         self.wandb_project_name = wandb_project_name
         self.wandb_entity = wandb_entity
         self.wandb_mode = wandb_mode
+
+        self.initialised_train_metrics = False
         self.start_time = None
         self.stop_time = None
+
+    def _init_train_metrics(self, metrics: dict):
+        """Initialise the training metrics."""
+        wandb.define_metric('epoch')
+        for key, value in metrics.items():
+            if key.startswith('train/'):
+                wandb.define_metric(key, step_metric='epoch')
+        self.initialised_train_metrics = True
 
     def init(self, config):
         """Initialise wandb."""
@@ -41,17 +52,10 @@ class Logger:
                 mode=self.wandb_mode,
             )
 
-            # Define train metrics.
-            wandb.define_metric('epoch')
-            wandb.define_metric('train/loss', step_metric='epoch')
-            wandb.define_metric('train/loss', step_metric='epoch')
-            wandb.define_metric('train/loss', step_metric='epoch')
-            wandb.define_metric('train/loss', step_metric='epoch')
-
-            # Define checkpoint metrics.
-            wandb.define_metric('checkpoint')
-            wandb.define_metric('mcts/eu', step_metric='checkpoint')
-            wandb.define_metric('mcts/neu', step_metric='checkpoint')
+            # Define rollout metrics.
+            wandb.define_metric('iter')
+            wandb.define_metric('mcts/eu', step_metric='iter')
+            wandb.define_metric('mcts/neu', step_metric='iter')
 
         self.print_log(OmegaConf.to_yaml(config, resolve=True))
         self.start_time = time.time()
@@ -84,6 +88,8 @@ class Logger:
     def wandb_log(self, metrics: dict):
         """Log metrics to wandb."""
         if self.use_wandb:
+            if not self.initialised_train_metrics:
+                self._init_train_metrics(metrics)
             wandb.log(metrics)
 
     def log_train(self, train_results: list[TrainResults]):
@@ -107,11 +113,11 @@ class Logger:
             self.print_log(f'Epoch {train_result.epoch} | {log_str}')
             self.wandb_log(log_dict)
 
-    def log_checkpoint(self, rollout_results: RolloutResults):
-        """Log the checkpoint."""
-        log_str = f'Checkpoint {rollout_results.chkpt} | EU: {rollout_results.eu:.2f} | NEU: {rollout_results.neu:.2f}'
+    def log_rollouts(self, iteration: int, rollout_results: RolloutResults):
+        """Log the rollouts."""
+        log_str = f'Iteration {iteration} | EU: {rollout_results.eu:.2f} | NEU: {rollout_results.neu:.2f}'
         log_dict = {
-            'checkpoint': rollout_results.chkpt,
+            'iter': iteration,
             'mcts/eu': rollout_results.eu,
             'mcts/neu': rollout_results.neu,
         }

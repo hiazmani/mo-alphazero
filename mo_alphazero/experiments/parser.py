@@ -36,13 +36,13 @@ def get_run_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         '--agent',
         type=str,
-        default='scalar_mo_gz',
+        default='dist_mo_gz',
         help='The config file for the agent.'
     )
     parser.add_argument(
         '--network',
         type=str,
-        default='scalar',
+        default='wgan',
         help='The config file for the network.'
     )
     parser.add_argument(
