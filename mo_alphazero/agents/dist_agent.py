@@ -125,14 +125,15 @@ class DistAgent(ScalarAgent):
     ) -> torch.Tensor:
         epsilon = torch.rand((real_returns.shape[0], 1), generator=self.torch_generator)
         x = epsilon * real_returns + (1 - epsilon) * fake_returns
+        x_out = self.wgan.forward_critic(x, states, accrued_rewards)
         grads = torch.autograd.grad(
-            outputs=self.wgan.forward_critic(x, states, accrued_rewards),
+            outputs=x_out,
             inputs=x,
             grad_outputs=torch.ones_like(epsilon),
             create_graph=True,
             retain_graph=True,
         )[0]
-        grad_norm = torch.norm(grads, dim=-1)
+        grad_norm = torch.norm(grads, p=2, dim=-1)
         penalty = torch.mean((grad_norm - 1) ** 2)
         return penalty
 
@@ -199,6 +200,7 @@ class DistAgent(ScalarAgent):
             )
             train_results_lst.append(train_results)
 
+        self.wgan.eval()  # Set the model to evaluation mode.
         return train_results_lst
 
     def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Vector, Vector]:
