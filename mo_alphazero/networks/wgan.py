@@ -33,7 +33,8 @@ class WGAN(nn.Module):
                 input_dim=critic_input_dim,
                 hidden_dims=critic_hidden_dims,
                 output_dim=critic_output_dim,
-                activation_fn=critic_activation_fn
+                activation_fn=critic_activation_fn,
+                normalisation='layer',
             ),
         )
 
@@ -44,7 +45,8 @@ class WGAN(nn.Module):
                 input_dim=generator_input_dim,
                 hidden_dims=generator_hidden_dims,
                 output_dim=generator_output_dim,
-                activation_fn=generator_activation_fn
+                activation_fn=generator_activation_fn,
+                normalisation='batch',
             ),
         )
 
@@ -72,10 +74,7 @@ class WGAN(nn.Module):
     ) -> torch.Tensor:
         x = preprocess_state(state, accrued_reward)
         if num_samples is None:
-            if x.ndim == 1:  # Single sample
-                num_samples = 1
-            else:  # Batch of samples
-                num_samples = x.shape[0]
+            num_samples = x.shape[0]
         else:
             x = torch.broadcast_to(x, (num_samples,) + x.shape)
         latent_variables = self.latent_generator((num_samples, 1), generator=generator)
