@@ -14,7 +14,9 @@ class WGAN(nn.Module):
             critic_hidden_dims: Sequence[int] = (64, 64),
             generator_hidden_dims: Sequence[int] = (64, 64),
             critic_activation_fn: Callable = nn.ReLU,
+            critic_norm: Optional[str] = None,
             generator_activation_fn: Callable = nn.ReLU,
+            generator_norm: Optional[str] = None,
             latent_space: str = 'uniform',
     ):
         super(WGAN, self).__init__()
@@ -32,6 +34,7 @@ class WGAN(nn.Module):
                 hidden_dims=critic_hidden_dims,
                 output_dim=critic_output_dim,
                 activation_fn=critic_activation_fn,
+                normalisation=critic_norm,
             ),
         )
 
@@ -43,6 +46,7 @@ class WGAN(nn.Module):
                 hidden_dims=generator_hidden_dims,
                 output_dim=generator_output_dim,
                 activation_fn=generator_activation_fn,
+                normalisation=generator_norm,
             ),
         )
 
