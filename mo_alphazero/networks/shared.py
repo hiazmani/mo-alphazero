@@ -37,6 +37,29 @@ def mlp_block(
     return nn.Sequential(*layers)
 
 
+def conv2d_block(
+        input_dim: int,
+        output_dim: int,
+        hidden_dims: Sequence[int],
+        activation_fn: Callable = nn.ReLU,
+        normalisation: Optional[str] = None,
+) -> nn.Sequential:
+    """Create a block of 2D convolutional layers with specified activations."""
+    layers = []
+    dims = [input_dim, ] + list(hidden_dims)
+    for d_in, d_out in zip(dims[:-1], dims[1:]):
+        layers.append(nn.Conv2d(d_in, d_out, kernel_size=3, stride=1, padding=1))
+        if normalisation == 'batch':
+            layers.append(nn.BatchNorm2d(d_out))
+        elif normalisation == 'layer':
+            layers.append(nn.LayerNorm(d_out))
+        layers.append(activation_fn())
+
+    layers.append(nn.Flatten())  # Consider the output of the convolutional layers as a feature vector.
+    layers.append(nn.Linear(dims[-1], output_dim))  # Apply a final linear layer to get the output dimension.
+    return nn.Sequential(*layers)
+
+
 def preprocess_state(state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
     """Preprocess the state by concatenating the accrued reward."""
     return torch.cat([state, accrued_reward], dim=-1)
