@@ -58,7 +58,6 @@ class DistAgent(ScalarAgent):
         self.wgan = init_network(
             obs_dim=self.obs_dim,
             num_objectives=self.num_objectives,
-            num_actions=self.num_actions,
             config=network_config
         )
         self.critic_optimiser = torch.optim.Adam(

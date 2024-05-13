@@ -11,7 +11,6 @@ class WGAN(nn.Module):
             self,
             obs_dim: int,
             num_objectives: int,
-            num_actions: int,
             critic_hidden_dims: Sequence[int] = (64, 64),
             generator_hidden_dims: Sequence[int] = (64, 64),
             critic_activation_fn: Callable = nn.ReLU,
@@ -23,7 +22,6 @@ class WGAN(nn.Module):
         self.aug_obs_dim = obs_dim + num_objectives
         self.obs_dim = obs_dim
         self.num_objectives = num_objectives
-        self.num_actions = num_actions
         self.latent_space = latent_space
 
         critic_input_dim = self.aug_obs_dim + self.num_objectives
@@ -34,7 +32,6 @@ class WGAN(nn.Module):
                 hidden_dims=critic_hidden_dims,
                 output_dim=critic_output_dim,
                 activation_fn=critic_activation_fn,
-                normalisation='layer',
             ),
         )
 
@@ -46,7 +43,6 @@ class WGAN(nn.Module):
                 hidden_dims=generator_hidden_dims,
                 output_dim=generator_output_dim,
                 activation_fn=generator_activation_fn,
-                normalisation='batch',
             ),
         )
 
