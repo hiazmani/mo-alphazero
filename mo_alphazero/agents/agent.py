@@ -83,7 +83,7 @@ class Agent:
 
         # Set the random number generators.
         self.np_generator = np.random.default_rng(self.seed)
-        self.torch_generator = torch.Generator(device=self.device)
+        self.torch_generator = torch.Generator()
         self.torch_generator.manual_seed(self.seed)
 
         # Extract environment properties.
@@ -234,6 +234,7 @@ class Agent:
     def policy_value(self) -> np.ndarray:
         """Compute the value of the current policy."""
         state, accrued_reward, _ = self._reset_env()
+        self.model.to('cpu')  # Put the model on the CPU.
         _, value = self.get_logits_and_value(state, accrued_reward)
         return value
 
