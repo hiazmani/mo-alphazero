@@ -43,7 +43,6 @@ class ScalarAgent(Agent):
             num_objectives=self.num_objectives,
             num_actions=self.num_actions,
             config=network_config,
-            device=self.device,
         )
         self.optimiser = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=l2_reg)
 

@@ -18,7 +18,6 @@ class WGAN(nn.Module):
             generator_activation_fn: Callable = nn.ReLU,
             generator_norm: Optional[str] = None,
             latent_space: str = 'uniform',
-            device='cpu',
     ):
         super(WGAN, self).__init__()
 
@@ -52,14 +51,13 @@ class WGAN(nn.Module):
         )
 
         self.latent_space = latent_space
-        self.device = device
         self.latent_generator = self._init_latent_generator()
 
     def _init_latent_generator(self):
         if self.latent_space == 'uniform':
-            return lambda x, generator=None: torch.rand(x, generator=generator).to(self.device)
+            return torch.rand
         elif self.latent_space == 'normal':
-            return lambda x, generator=None: torch.randn(x, generator=generator).to(self.device)
+            return torch.randn
         else:
             raise ValueError(f"Latent space {self.latent_space} not supported.")
 
@@ -81,6 +79,8 @@ class WGAN(nn.Module):
         else:
             x = torch.broadcast_to(x, (num_samples,) + x.shape)
         latent_variables = self.latent_generator((num_samples, 1), generator=generator)
+        if state.is_cuda:
+            latent_variables = latent_variables.to(state.device)
         x = torch.cat([x, latent_variables], dim=-1)
         return self.generator(x)
 

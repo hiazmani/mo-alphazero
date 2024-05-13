@@ -24,7 +24,6 @@ def init_network(
         obs_dim: int,
         num_objectives: int,
         num_actions: int,
-        device: str,
         config: DictConfig
 ) -> nn.Module:
     """Initialise the network.
@@ -53,7 +52,6 @@ def init_network(
             critic_activation_fn=get_activation_fn(config.critic_activation),
             generator_activation_fn=get_activation_fn(config.generator_activation),
             latent_space=config.latent_space,
-            device=device
         )
     else:
         raise ValueError(f"Network {config.network_type} not supported.")
