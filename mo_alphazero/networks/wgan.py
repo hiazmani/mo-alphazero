@@ -18,6 +18,7 @@ class WGAN(nn.Module):
             generator_activation_fn: Callable = nn.ReLU,
             generator_norm: Optional[str] = None,
             latent_space: str = 'uniform',
+            device='cpu',
     ):
         super(WGAN, self).__init__()
 
@@ -50,15 +51,17 @@ class WGAN(nn.Module):
             ),
         )
 
-        self.latent_generator = self._init_latent_generator(latent_space)
+        self.latent_space = latent_space
+        self.device = device
+        self.latent_generator = self._init_latent_generator()
 
-    def _init_latent_generator(self, latent_space: str):
-        if latent_space == 'uniform':
-            return torch.rand
-        elif latent_space == 'normal':
-            return torch.randn
+    def _init_latent_generator(self):
+        if self.latent_space == 'uniform':
+            return lambda x: torch.rand(x).to(self.device)
+        elif self.latent_space == 'normal':
+            return lambda x: torch.randn(x).to(self.device)
         else:
-            raise ValueError(f"Latent space {latent_space} not supported.")
+            raise ValueError(f"Latent space {self.latent_space} not supported.")
 
     def forward_critic(self, vectors: torch.Tensor, state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
         x = preprocess_state(state, accrued_reward)
