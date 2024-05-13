@@ -50,15 +50,16 @@ class WGAN(nn.Module):
             ),
         )
 
-        self.latent_generator = self._init_latent_generator(latent_space)
+        self.latent_space = latent_space
+        self.latent_generator = None
 
-    def _init_latent_generator(self, latent_space: str):
-        if latent_space == 'uniform':
-            return torch.rand
-        elif latent_space == 'normal':
-            return torch.randn
+    def init_latent_generator(self, generator: Optional[torch.Generator] = None) -> Callable:
+        if self.latent_space == 'uniform':
+            return lambda x: torch.rand(x, generator=generator)
+        elif self.latent_space == 'normal':
+            return lambda x: torch.randn(x, generator=generator)
         else:
-            raise ValueError(f"Latent space {latent_space} not supported.")
+            raise ValueError(f"Latent space {self.latent_space} not supported.")
 
     def forward_critic(self, vectors: torch.Tensor, state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
         x = preprocess_state(state, accrued_reward)
@@ -70,14 +71,13 @@ class WGAN(nn.Module):
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
             num_samples: Optional[int] = None,
-            generator: Optional[torch.Generator] = None,
     ) -> torch.Tensor:
         x = preprocess_state(state, accrued_reward)
         if num_samples is None:
             num_samples = x.shape[0]
         else:
             x = torch.broadcast_to(x, (num_samples,) + x.shape)
-        latent_variables = self.latent_generator((num_samples, 1), generator=generator)
+        latent_variables = self.latent_generator((num_samples, 1))
         x = torch.cat([x, latent_variables], dim=-1)
         return self.generator(x)
 
@@ -86,6 +86,5 @@ class WGAN(nn.Module):
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
             num_samples: Optional[int] = None,
-            generator: Optional[torch.Generator] = None,
     ) -> torch.Tensor:
-        return self.forward_generator(state, accrued_reward, num_samples=num_samples, generator=generator)
+        return self.forward_generator(state, accrued_reward, num_samples=num_samples)

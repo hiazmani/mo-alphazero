@@ -61,6 +61,8 @@ class DistAgent(ScalarAgent):
             num_actions=self.num_actions,
             config=network_config
         )
+        self.wgan.init_latent_generator(generator=self.torch_generator)  # Initialise the latent generator.
+
         self.critic_optimiser = torch.optim.Adam(
             self.wgan.critic.parameters(),
             lr=critic_lr,
@@ -144,7 +146,7 @@ class DistAgent(ScalarAgent):
             returns: torch.Tensor
     ) -> tuple[float, float]:
         """Update the critic using the WGAN update rule."""
-        samples = self.wgan.forward_generator(states, accrued_rewards, generator=self.torch_generator)
+        samples = self.wgan.forward_generator(states, accrued_rewards)
         critic_samples = self.wgan.forward_critic(samples, states, accrued_rewards)
         critic_returns = self.wgan.forward_critic(returns, states, accrued_rewards)
         gradient_penalty = self._gradient_penalty(states, accrued_rewards, returns, samples)
@@ -160,7 +162,7 @@ class DistAgent(ScalarAgent):
             accrued_rewards: torch.Tensor
     ) -> float:
         """Update the generator using the WGAN update rule."""
-        samples = self.wgan.forward_generator(states, accrued_rewards, generator=self.torch_generator)
+        samples = self.wgan.forward_generator(states, accrued_rewards)
         critic_samples = self.wgan.forward_critic(samples, states, accrued_rewards)
         generator_loss = -torch.mean(critic_samples)
         self.generator_optimiser.zero_grad()
@@ -207,18 +209,8 @@ class DistAgent(ScalarAgent):
         """Get the logits and value of a state."""
         tensor_state = torch.tensor(state, dtype=torch.float32)
         tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
-        policy_logits, _, _ = self.model(
-            tensor_state,
-            tensor_ar,
-            calc_value=False,
-            calc_rr=False
-        )
-        total_returns = self.wgan(
-            tensor_state,
-            tensor_ar,
-            num_samples=self.num_samples,
-            generator=self.torch_generator
-        )
+        policy_logits, _, _ = self.model(tensor_state, tensor_ar, calc_value=False, calc_rr=False)
+        total_returns = self.wgan(tensor_state, tensor_ar, num_samples=self.num_samples)
         expected_utility = self.u_func.from_returns(total_returns.to("cpu").detach().numpy())
         return policy_logits.to("cpu").detach().numpy(), expected_utility
 
