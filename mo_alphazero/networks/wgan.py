@@ -53,11 +53,11 @@ class WGAN(nn.Module):
         self.latent_space = latent_space
         self.latent_generator = None
 
-    def init_latent_generator(self, generator: Optional[torch.Generator] = None) -> None:
+    def init_latent_generator(self, generator: Optional[torch.Generator] = None) -> Callable:
         if self.latent_space == 'uniform':
-            self.latent_generator = lambda x: torch.rand(x, generator=generator)
+            return lambda x: torch.rand(x, generator=generator)
         elif self.latent_space == 'normal':
-            self.latent_generator = lambda x: torch.randn(x, generator=generator)
+            return lambda x: torch.randn(x, generator=generator)
         else:
             raise ValueError(f"Latent space {self.latent_space} not supported.")
 
