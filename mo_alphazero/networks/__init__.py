@@ -47,7 +47,6 @@ def init_network(
         network = WGAN(
             obs_dim,
             num_objectives,
-            num_actions,
             critic_hidden_dims=config.critic_hidden_dims,
             generator_hidden_dims=config.generator_hidden_dims,
             critic_activation_fn=get_activation_fn(config.critic_activation),
