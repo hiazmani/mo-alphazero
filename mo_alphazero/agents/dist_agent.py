@@ -123,7 +123,7 @@ class DistAgent(ScalarAgent):
             real_returns: torch.Tensor,
             fake_returns: torch.Tensor
     ) -> torch.Tensor:
-        epsilon = torch.rand((real_returns.shape[0], 1), generator=self.torch_generator)
+        epsilon = torch.rand((real_returns.shape[0], 1), generator=self.torch_generator).to(self.device)
         x = epsilon * real_returns + (1 - epsilon) * fake_returns
         x_out = self.wgan.forward_critic(x, states, accrued_rewards)
         grads = torch.autograd.grad(
