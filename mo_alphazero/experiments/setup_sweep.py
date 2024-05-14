@@ -6,6 +6,7 @@ from omegaconf import DictConfig, OmegaConf
 
 from mo_alphazero.experiments.parser import get_sweep_parser
 from mo_alphazero.experiments.load_config import load_config
+from mo_alphazero.utils.search_utils import calc_num_experiments
 
 
 def add_params_layers(config: dict) -> dict:
@@ -56,7 +57,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     config = load_config(args)
     del config.experiment  # This is not part of the sweep config.
+    num_experiments = calc_num_experiments(config)
     sweep_config = config.pop('hyperparams')
     sweep_id = create_sweep(config, sweep_config)
-    print(f"Sweep ID: {sweep_id}")
+    print(f"Sweep ID: {sweep_id} - Needs {num_experiments} runs.")
     save_sweep_id(sweep_config, sweep_id)

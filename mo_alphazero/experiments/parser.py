@@ -36,13 +36,13 @@ def get_run_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         '--agent',
         type=str,
-        default='dist_mo_gz',
+        default='scalar_mo_gz',
         help='The config file for the agent.'
     )
     parser.add_argument(
         '--network',
         type=str,
-        default='wgan',
+        default='scalar',
         help='The config file for the network.'
     )
     parser.add_argument(
@@ -104,7 +104,6 @@ def get_hp_search_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--sweep_id",
         type=str,
-        default='jo9y6jyj',
         help="The ID of the sweep.",
     )
     parser = add_experiment_parser(parser)

@@ -1,6 +1,6 @@
 from omegaconf import DictConfig
 
-from mo_alphazero.experiments.parser import get_hyperparams_parser
+from mo_alphazero.experiments.parser import get_sweep_parser
 from mo_alphazero.experiments.load_config import load_parts, override_config
 
 
@@ -14,7 +14,7 @@ def calc_num_experiments(config: DictConfig) -> int:
 
 
 if __name__ == '__main__':
-    parser = get_hyperparams_parser()
+    parser = get_sweep_parser()
     args = parser.parse_args()
     hp_config = load_parts(['hyperparams'], args)
     hp_config = override_config(hp_config, args)

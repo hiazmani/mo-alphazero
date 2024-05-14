@@ -6,7 +6,7 @@
 #SBATCH --mem=4gb
 #SBATCH --mail-user=willem.ropke@vub.be
 #SBATCH --mail-type=ALL
-#SBATCH --array=1-432
+#SBATCH --array=1-324
 
 # Load the necessary modules.
 module load Python/3.10.4-GCCcore-11.3.0 \
@@ -34,7 +34,7 @@ sleep $((($RANDOM % 200) + 1))s
 export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
 
 # Set wandb directory.
-export WANDB_DIR=$VSC_SCRATCH
+export WANDB_DIR=$VSC_SCRATCH/MO-AlphaZero
 
 # Load the virtual environment.
 source "${PROJ_DIR}/venv/bin/activate"
