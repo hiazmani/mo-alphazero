@@ -7,7 +7,7 @@
 #SBATCH --partition=skylake,skylake_mpi
 #SBATCH --mail-user=willem.ropke@vub.be
 #SBATCH --mail-type=ALL
-#SBATCH --array=1-324
+#SBATCH --array=1-30
 
 # Load the necessary modules.
 module load Python/3.10.4-GCCcore-11.3.0
