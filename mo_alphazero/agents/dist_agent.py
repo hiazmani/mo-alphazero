@@ -187,9 +187,14 @@ class DistAgent(ScalarAgent):
             for _ in range(self.wgan_epochs):  # We only collect the loss metrics from the last WGAN epoch.
                 for i in range(self.num_critic_updates):
                     states, accrued_rewards, policies, returns = next(iter(dataloader))
+                    states = states.to(self.device)
+                    accrued_rewards = accrued_rewards.to(self.device)
+                    returns = returns.to(self.device)
                     critic_loss, gradient_penalty = self._critic_update(states, accrued_rewards, returns)
 
                 states, accrued_rewards, policies, returns = next(iter(dataloader))
+                states = states.to(self.device)
+                accrued_rewards = accrued_rewards.to(self.device)
                 generator_loss = self._generator_update(states, accrued_rewards)
 
             train_results = DistTrainResults(
