@@ -4,20 +4,18 @@
 #SBATCH --time=24:00:00
 #SBATCH --ntasks=1
 #SBATCH --mem=4gb
+#SBATCH --partition=skylake,skylake_mpi
 #SBATCH --mail-user=willem.ropke@vub.be
 #SBATCH --mail-type=ALL
 #SBATCH --array=1-324
 
 # Load the necessary modules.
-module load Python/3.10.4-GCCcore-11.3.0 \
-  SciPy-bundle/2022.05-foss-2022a \
-  PyTorch/1.12.0-foss-2022a \
-  wandb/0.13.4-GCCcore-11.3.0
+module load Python/3.10.4-GCCcore-11.3.0
 
 export OMP_NUM_THREADS=1
 
 # Define variables.
-PROJ_DIR="${VSC_HOME}/mo-alphazero"
+PROJ_DIR="${VSC_SCRATCH}/mo-alphazero"
 MO_AZ_DIR="${PROJ_DIR}/mo_alphazero"
 CHKPT_DIR="${VSC_SCRATCH}/checkpoints"
 BUFFER_DIR="${VSC_SCRATCH}/replay_buffers"
@@ -31,10 +29,10 @@ SWEEP_ID=$(head -${LINE} ${PROJ_DIR}/hpc/sweep_ids.txt | tail -1)
 sleep $((($RANDOM % 200) + 1))s
 
 # Set pythonpath
-export PYTHONPATH="${PYTHONPATH}:$VSC_HOME/mo-alphazero"
+export PYTHONPATH="${PYTHONPATH}:$VSC_SCRATCH/mo-alphazero"
 
 # Set wandb directory.
-export WANDB_DIR=$VSC_SCRATCH/MO-AlphaZero
+export WANDB_DIR="$VSC_SCRATCH/MOAZ-wandb"
 
 # Load the virtual environment.
 source "${PROJ_DIR}/venv/bin/activate"
