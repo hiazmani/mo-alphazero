@@ -203,10 +203,15 @@ class DistAgent(ScalarAgent):
         self.wgan.eval()  # Set the model to evaluation mode.
         return train_results_lst
 
-    def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Vector, Vector]:
+    def get_logits_and_value(
+            self,
+            state: State,
+            accrued_reward: Vector,
+            device: Optional[str] = None,
+    ) -> tuple[Vector, Vector]:
         """Get the logits and value of a state."""
-        tensor_state = torch.tensor(state, dtype=torch.float32)
-        tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
+        tensor_state = torch.tensor(state, dtype=torch.float32).to(device)
+        tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32).to(device)
         policy_logits, _, _ = self.model(
             tensor_state,
             tensor_ar,

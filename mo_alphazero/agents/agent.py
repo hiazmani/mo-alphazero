@@ -228,14 +228,19 @@ class Agent:
         v_mix = (raw_utility + sum_visit_counts * weighted_q) / (1 + sum_visit_counts)
         return np.where(node.children_visits > 0, q_utilities, v_mix)
 
-    def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Vector, Vector]:
+    def get_logits_and_value(
+            self,
+            state: State,
+            accrued_reward: Vector,
+            device: Optional[str] = None,
+    ) -> tuple[Vector, Vector]:
         raise NotImplementedError
 
     def policy_value(self) -> np.ndarray:
         """Compute the value of the current policy."""
-        state, accrued_reward, _ = self._reset_env()
-        self.model.to('cpu')  # Put the model on the CPU.
-        _, value = self.get_logits_and_value(state, accrued_reward)
+        with torch.no_grad():
+            state, accrued_reward, _ = self._reset_env()
+            _, value = self.get_logits_and_value(state, accrued_reward, device=self.device)
         return value
 
     def prior_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:

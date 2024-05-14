@@ -145,10 +145,15 @@ class ScalarAgent(Agent):
 
         return train_results_lst
 
-    def get_logits_and_value(self, state: State, accrued_reward: Vector) -> tuple[Policy, Vector]:
+    def get_logits_and_value(
+            self,
+            state: State,
+            accrued_reward: Vector,
+            device: Optional[str] = None,
+    ) -> tuple[Policy, Vector]:
         """Get the policy logits and value of the state."""
-        tensor_state = torch.tensor(state, dtype=torch.float32)
-        tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32)
+        tensor_state = torch.tensor(state, dtype=torch.float32).to(device)
+        tensor_ar = torch.tensor(accrued_reward, dtype=torch.float32).to(device)
         policy_logprobs, value, _ = self.model(tensor_state, tensor_ar, calc_value=True, calc_rr=False)
         return policy_logprobs.to("cpu").detach().numpy(), value.to("cpu").detach().numpy()
 
