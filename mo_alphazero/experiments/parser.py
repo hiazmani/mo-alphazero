@@ -14,6 +14,12 @@ def add_experiment_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentP
         default='local',
         help='The config file for the experiment.'
     )
+    parser.add_argument(
+        '--logger',
+        type=str,
+        default='base',
+        help='The config file for the logger.'
+    )
     return parser
 
 
@@ -62,12 +68,6 @@ def get_run_parser() -> argparse.ArgumentParser:
         type=str,
         default='base',
         help='The config file for the buffer.'
-    )
-    parser.add_argument(
-        '--logger',
-        type=str,
-        default='no_log',
-        help='The config file for the logger.'
     )
     parser = add_experiment_parser(parser)
     parser = add_override_parser(parser)

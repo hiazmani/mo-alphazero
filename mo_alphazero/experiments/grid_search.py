@@ -30,6 +30,6 @@ def hp_search(exp_config: DictConfig, project: str, sweep_id: str, entity: str):
 if __name__ == "__main__":
     parser = get_hp_search_parser()
     args = parser.parse_args()
-    exp_config = load_parts(['experiment'], args)
+    exp_config = load_parts(['experiment', 'logger'], args)
     exp_config = override_config(exp_config, args)
     hp_search(exp_config, args.project, args.sweep_id, args.entity)
