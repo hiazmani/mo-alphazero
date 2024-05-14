@@ -143,6 +143,7 @@ class ScalarAgent(Agent):
             train_results_lst.append(train_results)
             self.train_epoch += 1
 
+        self.model.to("cpu")
         return train_results_lst
 
     def get_logits_and_value(

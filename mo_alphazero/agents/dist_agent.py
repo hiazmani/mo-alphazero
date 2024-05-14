@@ -200,6 +200,7 @@ class DistAgent(ScalarAgent):
             )
             train_results_lst.append(train_results)
 
+        self.wgan.to("cpu")  # Put the model on CPU during rollouts.
         self.wgan.eval()  # Set the model to evaluation mode.
         return train_results_lst
 
