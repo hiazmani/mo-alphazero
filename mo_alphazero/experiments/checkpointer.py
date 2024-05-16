@@ -76,7 +76,7 @@ class Checkpointer:
         else:
             return self._load_chkpt(self.last_checkpoint)
 
-    def load_checkpoint(self, chkpt_id: int = None) -> Optional[Checkpoint]:
+    def load_checkpoint(self, chkpt_id: Optional[int] = None) -> Optional[Checkpoint]:
         """Load the model from a file."""
         if chkpt_id not in self.available_checkpoints:
             print(f'Checkpoint {chkpt_id} does not exist.')

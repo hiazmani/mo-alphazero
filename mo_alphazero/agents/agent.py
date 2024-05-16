@@ -147,7 +147,7 @@ class Agent:
             total_norm += param_norm.item() ** 2
         return total_norm ** (1. / 2)
 
-    def load_last_checkpoint(self):
+    def load_checkpoint(self, checkpoint_id: Optional[int] = None):
         """Load the last checkpoint."""
         raise NotImplementedError
 
@@ -372,6 +372,9 @@ class Agent:
     def search_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
         raise NotImplementedError
 
+    def finetune_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
+        raise NotImplementedError
+
     def _reset_env(self) -> tuple[State, Vector, int]:
         """Reset the environment and return the initial state."""
         state, _ = self.env.reset()
@@ -422,26 +425,16 @@ class Agent:
     def _add_to_buffer(self, episode: Episode, total_return: Vector):
         raise NotImplementedError
 
-    def collect_episodes(self) -> RolloutResults:
+    def collect_episodes(
+            self,
+            policy_type: str = 'mcts',
+            save_episodes: bool = True,
+            num_episodes: Optional[int] = None
+    ) -> RolloutResults:
         """Collect episodes using MCTS."""
         self.model.eval()  # Set the model to evaluation mode.
         total_returns = []
-
-        with torch.no_grad():
-            for i in range(1, self.num_episodes + 1):
-                episode_transitions, total_return = self._collect_episode(search_policy=self.search_policy)
-                self._add_to_buffer(episode_transitions, total_return)
-                total_returns.append(total_return)
-
-        self.buffer.save_to_tensor_dataset(self.checkpointer.curr_chkpt)
-        self.buffer.clear()
-        results = self._calc_results(total_returns)
-        return results
-
-    def eval(self, policy_type: str = 'greedy', eval_episodes: int = 30) -> RolloutResults:
-        """Evaluate the agent."""
-        self.model.eval()  # Set the model to evaluation mode.
-        total_returns = []
+        num_episodes = num_episodes or self.num_episodes
 
         if policy_type == 'greedy':
             policy = self.prior_greedy_policy
@@ -449,13 +442,24 @@ class Agent:
             policy = self.prior_policy
         elif policy_type == 'mcts':
             policy = self.search_policy
+        elif policy_type == 'finetune':
+            policy = self.finetune_policy
         else:
             raise ValueError(f"Unknown policy type: {policy_type}")
 
         with torch.no_grad():
-            for i in range(1, eval_episodes + 1):
+            for i in range(1, num_episodes + 1):
                 episode_transitions, total_return = self._collect_episode(search_policy=policy)
+                self._add_to_buffer(episode_transitions, total_return)
                 total_returns.append(total_return)
 
+        if save_episodes:
+            self.buffer.save_to_tensor_dataset(self.checkpointer.curr_chkpt)
+
+        self.buffer.clear()
         results = self._calc_results(total_returns)
         return results
+
+    def eval(self, policy_type: str = 'greedy', eval_episodes: int = 30) -> RolloutResults:
+        """Evaluate the agent."""
+        return self.collect_episodes(policy_type=policy_type, num_episodes=eval_episodes, save_episodes=False)

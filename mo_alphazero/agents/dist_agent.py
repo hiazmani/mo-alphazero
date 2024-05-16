@@ -91,8 +91,12 @@ class DistAgent(ScalarAgent):
             'policy_l2_reg': self.policy_l2_reg,
         }
 
-    def load_last_checkpoint(self):
-        chkpt = self.checkpointer.load_last_checkpoint()
+    def load_checkpoint(self, checkpoint_id: Optional[int] = None):
+        if checkpoint_id is None or checkpoint_id == -1:
+            chkpt = self.checkpointer.load_last_checkpoint()
+        else:
+            chkpt = self.checkpointer.load_checkpoint(checkpoint_id)
+
         if chkpt is None:
             return
 
@@ -100,7 +104,7 @@ class DistAgent(ScalarAgent):
         self.critic_optimiser.load_state_dict(chkpt.optimisers['critic'])
         self.generator_optimiser.load_state_dict(chkpt.optimisers['generator'])
 
-        super().load_last_checkpoint()
+        super().load_checkpoint(checkpoint_id=checkpoint_id)
 
     def save_checkpoint(self):
         chkpt = Checkpoint(

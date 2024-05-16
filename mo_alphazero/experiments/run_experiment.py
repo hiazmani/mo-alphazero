@@ -43,7 +43,7 @@ def run_single_worker(config: DictConfig):
     agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
     logger = init_logger(config)
     logger.init(agent.config())
-    agent.load_last_checkpoint()
+    agent.load_checkpoint()
 
     for i in range(config.experiment.num_train_iters):
         rollout_results = agent.collect_episodes()
@@ -63,7 +63,7 @@ def collector_worker(worker_input: tuple[DictConfig, str, str]) -> RolloutResult
     """Initialise a collector worker to collect episodes until there is enough training data."""
     config, exp_id, job = worker_input
     agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
-    agent.load_last_checkpoint()
+    agent.load_checkpoint()
     res_lst = []
 
     if job == 'mcts':
@@ -85,7 +85,7 @@ def train_worker(worker_input: tuple[DictConfig, str, str]) -> list[TrainResults
     """Initialise a trainer worker to train the agent."""
     config, exp_id, job = worker_input
     agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
-    agent.load_last_checkpoint()
+    agent.load_checkpoint()
     train_results = agent.train()
     agent.save_checkpoint()  # Save a checkpoint every training iter so that new collectors can load it from memory.
     return train_results

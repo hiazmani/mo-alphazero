@@ -62,10 +62,15 @@ class ScalarAgent(Agent):
             "e_coef": self.e_coef,
         }
 
-    def load_last_checkpoint(self):
-        chkpt = self.checkpointer.load_last_checkpoint()
+    def load_checkpoint(self, checkpoint_id: Optional[int] = None):
+        if checkpoint_id is None or checkpoint_id == -1:
+            chkpt = self.checkpointer.load_last_checkpoint()
+        else:
+            chkpt = self.checkpointer.load_checkpoint(checkpoint_id)
+
         if chkpt is None:
             return
+
         self.model.load_state_dict(chkpt.models["model"])
         self.optimiser.load_state_dict(chkpt.optimisers["optimiser"])
 
