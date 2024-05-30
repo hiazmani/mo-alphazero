@@ -70,9 +70,13 @@ class MOGumbelZero(Agent):
         x = node.children_prior_logits + self._sigma(node, self.calc_q_utilities(node))
         return softmax(x)
 
+    def _node_policy(self, node: Node) -> Policy:
+        """Compute the policy of the node."""
+        return self._improved_policy(node)
+
     def _deterministic_action_selection(self, current_node: Node) -> Action:
         """Select an action deterministically at non-root nodes."""
-        policy = self._improved_policy(current_node)
+        policy = self._node_policy(current_node)
         visits = current_node.children_visits
         return np.argmax(policy - visits / (1 + np.sum(visits)))
 

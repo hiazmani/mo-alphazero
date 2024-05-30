@@ -1,7 +1,9 @@
 import torch
 import numpy as np
-from mo_alphazero.utils.custom_types import Vector
+
 from typing import Callable, Union, Optional
+
+from mo_alphazero.utils.custom_types import Vector
 from torch.distributions import Categorical
 
 
@@ -15,7 +17,7 @@ class UtilityFunction:
                  max_vec: Optional[Vector] = None,
                  u_func_b_np: Optional[Callable] = None,
                  u_func_b_torch: Optional[Callable] = None,
-                 u_name: str = 'utility function',
+                 u_config: dict = None,
                  ):
         self.u_func_np = u_func_np
         self.u_func_torch = u_func_torch
@@ -29,7 +31,8 @@ class UtilityFunction:
         self.min_u = self(min_vec, normalise=False)
         self.max_u = self(max_vec, normalise=False)
 
-        self.u_name = u_name
+        self.u_name = u_config['u_name']
+        self.u_config = u_config
 
     def __call__(self, vec: Union[np.ndarray, torch.Tensor], normalise: bool = False) -> Union[np.ndarray, torch.Tensor]:
         """Calculate the normalised utility of a vector."""
@@ -49,7 +52,7 @@ class UtilityFunction:
     def config(self) -> dict:
         """Return a config dictionary."""
         return {
-            "u_name": self.u_name,
+            **self.u_config,
             "min_vec": self.min_vec.tolist(),
             "max_vec": self.max_vec.tolist(),
         }

@@ -1,0 +1,8 @@
+teacher_exp_id: bac891dc-4c8a-4d3c-a8d7-15eb93a7e782
+teacher_checkpoint: -1
+transfer_type: improvement_potential
+planning_budget: 100
+start_improvement_threshold: 1.0
+end_improvement_threshold: 0.0
+improvement_decay: 0.999
+evals: [ prior, greedy ]

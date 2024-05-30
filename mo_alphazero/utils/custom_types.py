@@ -1,5 +1,7 @@
 import numpy as np
 import torch
+
+from omegaconf import DictConfig
 from dataclasses import dataclass
 from typing import TypeAlias, Union, Callable, Optional
 
@@ -82,6 +84,14 @@ class SelectionOutput:
     reward: Vector
     done: bool
     should_expand: bool
+
+
+@dataclass
+class WorkerInput:
+    config: DictConfig
+    exp_id: str
+    model_checkpoint: int
+    job_type: str
 
 
 TrainResults: TypeAlias = Union[VecTrainResults, DistTrainResults]

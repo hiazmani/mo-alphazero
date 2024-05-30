@@ -9,6 +9,7 @@ from mo_alphazero.utils.custom_types import (
     State,
     Action,
     Vector,
+    Policy,
     PolicyOutput,
 )
 from mo_alphazero.trees.tree import Node
@@ -53,13 +54,17 @@ class MOAlphaZero(Agent):
         """Compute the policy loss for AlphaZero."""
         return -torch.mean(torch.sum(target_policies * pred_log_policies, dim=1))
 
+    def _node_policy(self, node: Node) -> Policy:
+        """Compute the policy of the node."""
+        return softmax(node.children_prior_logits)
+
     def _puct_action_selection(self, current_node: Node) -> Action:
         """Compute the action according to the PUCT action selection mechanism.
 
         Note:
             See https://arxiv.org/pdf/1911.08265.pdf Appendix B Equation 2 for a different action selection method.
         """
-        prior_probs = softmax(current_node.children_prior_logits)
+        prior_probs = self._node_policy(current_node)
         visits = current_node.children_visits
         q_utilities = self.calc_q_utilities(current_node)
         values = q_utilities + self.puct_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)

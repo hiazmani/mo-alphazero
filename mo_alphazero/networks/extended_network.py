@@ -20,7 +20,7 @@ class ExtendedNetwork(nn.Module):
             policy_hidden_dims: Sequence[int] = (64,),
             value_hidden_dims: Sequence[int] = (64,),
             rr_hidden_dims: Sequence[int] = (64,),
-            activation_fn: Callable = nn.ReLU,
+            activation: str = 'relu',
     ):
         super(ExtendedNetwork, self).__init__()
 
@@ -32,7 +32,7 @@ class ExtendedNetwork(nn.Module):
             input_dim=self.aug_obs_dim,
             output_dim=feature_encoder_dims[-1],
             hidden_dims=feature_encoder_dims[:-1],
-            activation_fn=activation_fn,
+            activation=activation,
         )
 
         self.policy_head = nn.Sequential(
@@ -40,7 +40,7 @@ class ExtendedNetwork(nn.Module):
                 input_dim=feature_encoder_dims[-1],
                 output_dim=num_actions,
                 hidden_dims=policy_hidden_dims,
-                activation_fn=activation_fn,
+                activation=activation,
                 final_layer_std=0.01
             ),
         )
@@ -50,7 +50,7 @@ class ExtendedNetwork(nn.Module):
                 input_dim=feature_encoder_dims[-1],
                 output_dim=self.output_dim,
                 hidden_dims=value_hidden_dims,
-                activation_fn=activation_fn,
+                activation=activation,
                 final_layer_std=1.0
             ),
         )
@@ -60,7 +60,7 @@ class ExtendedNetwork(nn.Module):
                 input_dim=feature_encoder_dims[-1],
                 output_dim=1,
                 hidden_dims=rr_hidden_dims,
-                activation_fn=activation_fn,
+                activation=activation,
                 final_layer_std=1.0
             ),
         )

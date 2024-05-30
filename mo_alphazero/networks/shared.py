@@ -5,6 +5,19 @@ import torch.nn as nn
 from typing import Callable, Sequence, Optional
 
 
+def load_activation(activation: str) -> Callable:
+    if activation == 'relu':
+        return nn.ReLU
+    elif activation == 'gelu':
+        return nn.GELU
+    elif activation == 'tanh':
+        return nn.Tanh
+    elif activation == 'identity':
+        return nn.Identity
+    else:
+        raise ValueError(f'Activation {activation} is not supported.')
+
+
 def layer_init(layer: nn.Module, std: float = np.sqrt(2), bias_const: float = 0.0) -> nn.Module:
     torch.nn.init.orthogonal_(layer.weight, std)
     torch.nn.init.constant_(layer.bias, bias_const)
@@ -15,13 +28,14 @@ def mlp_block(
         input_dim: int,
         output_dim: int,
         hidden_dims: Sequence[int],
-        activation_fn: Callable = nn.ReLU,
+        activation: str = 'relu',
         final_layer_std: Optional[float] = None,
         normalisation: Optional[str] = None,
 ) -> nn.Sequential:
     """Create a block of fully connected layers with specified activations."""
     layers = []
     dims = [input_dim, ] + list(hidden_dims)
+    activation_fn = load_activation(activation)
     for d_in, d_out in zip(dims[:-1], dims[1:]):
         layers.append(nn.Linear(d_in, d_out))
         if normalisation == 'batch':

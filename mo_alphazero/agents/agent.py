@@ -1,14 +1,15 @@
 import torch
 import uuid
+
 import gymnasium as gym
 import numpy as np
 import torch.nn as nn
 
-from typing import Optional, Sequence, Iterator, Any, Callable
+from typing import Optional, Iterator, Any, Callable
 from omegaconf import DictConfig, OmegaConf
 from torch.utils.data import Dataset, TensorDataset, DataLoader
 
-from mo_alphazero.utils.functions import softmax
+from mo_alphazero.utils.functions import softmax, calc_results
 from mo_alphazero.utils.custom_types import (
     State,
     Action,
@@ -21,8 +22,8 @@ from mo_alphazero.utils.custom_types import (
     PolicyFunc,
     PolicyOutput,
     SelectionOutput,
+    Checkpoint
 )
-from mo_alphazero.experiments.checkpointer import Checkpointer
 from mo_alphazero.data.replay_buffer import ReplayBuffer
 from mo_alphazero.utility.utility_function import UtilityFunction
 from mo_alphazero.trees.tree import Tree, Node
@@ -55,7 +56,6 @@ class Agent:
             batch_size: int = 32,
             device: str = "cpu",
             seed: int = 42,
-            checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
             exp_id: Optional[str] = None,
             **kwargs: Any,
@@ -76,9 +76,8 @@ class Agent:
         self.batch_size = batch_size
         self.device = device
         self.seed = seed
-        self.chkpt_dir = checkpoint_dir
         self.buffer_dir = buffer_dir
-        self.agent_type = None  # Should be overwritten by the subclass.
+        self.agent_type = None  # Should be overridden by the subclass.
         self.exp_id = exp_id if exp_id is not None else str(uuid.uuid4())
 
         # Set the random number generators.
@@ -102,9 +101,6 @@ class Agent:
             real_frac_decay=buffer_config.real_frac_decay,
             buffer_dir=self.buffer_dir
         )
-
-        # Initialise the checkpointer.
-        self.checkpointer = Checkpointer(exp_id=exp_id, checkpoint_dir=self.chkpt_dir)
 
         # Initialise agent components.
         self.calc_q_utilities = self._init_q_transform()
@@ -131,7 +127,6 @@ class Agent:
             'batch_size': self.batch_size,
             'device': self.device,
             'seed': self.seed,
-            'checkpoint_dir': self.chkpt_dir,
             'buffer_dir': self.buffer_dir,
             'agent_type': self.agent_type,
             'exp_id': self.exp_id,
@@ -147,12 +142,12 @@ class Agent:
             total_norm += param_norm.item() ** 2
         return total_norm ** (1. / 2)
 
-    def load_checkpoint(self, checkpoint_id: Optional[int] = None):
+    def load_checkpoint(self, checkpoint: Checkpoint):
         """Load the last checkpoint."""
         raise NotImplementedError
 
-    def save_checkpoint(self):
-        """Save the current checkpoint."""
+    def get_checkpoint(self) -> Checkpoint:
+        """Get the current checkpoint."""
         raise NotImplementedError
 
     def _policy_loss(
@@ -181,7 +176,7 @@ class Agent:
         augmented_dataset = TensorDataset(states, accrued_rewards, policies, values, ranked_utilities)
         return augmented_dataset
 
-    def train(self, dataset: Optional[Dataset] = None) -> list[TrainResults]:
+    def train(self, model_checkpoint: int = 0, dataset: Optional[Dataset] = None) -> list[TrainResults]:
         raise NotImplementedError
 
     def _init_q_transform(self) -> Callable[[Node], np.ndarray]:
@@ -302,6 +297,10 @@ class Agent:
             temp=self.temp,
         )
 
+    def _node_policy(self, node: Node) -> Policy:
+        """Compute the policy of the node."""
+        raise NotImplementedError
+
     def _terminal_node_value(self, total_reward: Vector) -> Vector:
         """Compute the value of a terminal node."""
         raise NotImplementedError
@@ -372,21 +371,19 @@ class Agent:
     def search_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
         raise NotImplementedError
 
-    def finetune_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
-        raise NotImplementedError
-
     def _reset_env(self) -> tuple[State, Vector, int]:
         """Reset the environment and return the initial state."""
         state, _ = self.env.reset()
         accrued_reward = np.zeros(self.num_objectives)
         return state, accrued_reward, 0
 
-    def _collect_episode(self, search_policy: PolicyFunc) -> tuple[Episode, Vector]:
+    def collect_episode(self, policy: PolicyFunc) -> tuple[Episode, Vector]:
         transitions = []
         state, accrued_reward, timestep = self._reset_env()
+        self.tree = None
 
         while 1:
-            policy_out = search_policy(state, accrued_reward)
+            policy_out = policy(state, accrued_reward)
             next_state, reward, terminated, truncated, info = self.env.step(policy_out.action)
             reward = np.array(reward)
 
@@ -409,27 +406,15 @@ class Agent:
                 break
         return transitions, accrued_reward
 
-    def _calc_results(self, total_returns: Sequence[Vector]) -> RolloutResults:
-        """Log the results of the evaluation."""
-        total_returns = np.array(total_returns)
-        eu = self.u_func.from_returns(total_returns)
-        neu = self.u_func.normalise_utility(eu)
-        results = RolloutResults(
-            chkpt=self.checkpointer.curr_chkpt,
-            num_samples=len(total_returns),
-            eu=float(eu),
-            neu=float(neu)
-        )
-        return results
-
-    def _add_to_buffer(self, episode: Episode, total_return: Vector):
+    def add_to_buffer(self, episode: Episode, total_return: Vector):
         raise NotImplementedError
 
     def collect_episodes(
             self,
+            model_checkpoint: int,
             policy_type: str = 'mcts',
             save_episodes: bool = True,
-            num_episodes: Optional[int] = None
+            num_episodes: Optional[int] = None,
     ) -> RolloutResults:
         """Collect episodes using MCTS."""
         self.model.eval()  # Set the model to evaluation mode.
@@ -442,24 +427,32 @@ class Agent:
             policy = self.prior_policy
         elif policy_type == 'mcts':
             policy = self.search_policy
-        elif policy_type == 'finetune':
-            policy = self.finetune_policy
         else:
             raise ValueError(f"Unknown policy type: {policy_type}")
 
         with torch.no_grad():
             for i in range(1, num_episodes + 1):
-                episode_transitions, total_return = self._collect_episode(search_policy=policy)
-                self._add_to_buffer(episode_transitions, total_return)
+                episode_transitions, total_return = self.collect_episode(policy=policy)
+                self.add_to_buffer(episode_transitions, total_return)
                 total_returns.append(total_return)
 
         if save_episodes:
-            self.buffer.save_to_tensor_dataset(self.checkpointer.curr_chkpt)
+            self.buffer.save_to_tensor_dataset(model_checkpoint)
 
         self.buffer.clear()
-        results = self._calc_results(total_returns)
+        results = calc_results(total_returns, self.u_func, model_checkpoint)
         return results
 
-    def eval(self, policy_type: str = 'greedy', eval_episodes: int = 30) -> RolloutResults:
+    def eval(
+            self,
+            model_checkpoint: int,
+            policy_type: str = 'greedy',
+            eval_episodes: int = 30
+    ) -> RolloutResults:
         """Evaluate the agent."""
-        return self.collect_episodes(policy_type=policy_type, num_episodes=eval_episodes, save_episodes=False)
+        return self.collect_episodes(
+            model_checkpoint=model_checkpoint,
+            policy_type=policy_type,
+            num_episodes=eval_episodes,
+            save_episodes=False
+        )

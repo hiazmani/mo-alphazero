@@ -23,22 +23,7 @@ def add_experiment_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentP
     return parser
 
 
-def add_override_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
-    """Add the option to override the config."""
-    parser.add_argument(
-        '--override_config',
-        nargs="+",
-        type=str,
-        default=[
-        ],
-        help='Override parameters from the config file.'
-    )
-    return parser
-
-
-def get_run_parser() -> argparse.ArgumentParser:
-    """Get the parser for the run."""
-    parser = argparse.ArgumentParser(description='Run an experiment.')
+def add_agent_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument(
         '--agent',
         type=str,
@@ -69,7 +54,48 @@ def get_run_parser() -> argparse.ArgumentParser:
         default='base',
         help='The config file for the buffer.'
     )
+    return parser
+
+
+def add_override_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    """Add the option to override the config."""
+    parser.add_argument(
+        '--override_config',
+        nargs="+",
+        type=str,
+        default=[
+        ],
+        help='Override parameters from the config file.'
+    )
+    return parser
+
+
+def get_run_parser() -> argparse.ArgumentParser:
+    """Get the parser for the run."""
+    parser = argparse.ArgumentParser(description='Run an experiment.')
     parser = add_experiment_parser(parser)
+    parser = add_agent_parser(parser)
+    parser = add_override_parser(parser)
+    return parser
+
+
+def get_transfer_parser() -> argparse.ArgumentParser:
+    """Get the parser for the transfer."""
+    parser = argparse.ArgumentParser(description='Run a transfer learning experiment.')
+    parser.add_argument(
+        '--transfer',
+        type=str,
+        default='base',
+        help='The config file for the transfer.'
+    )
+    parser.add_argument(
+        '--transfer_utility_function',
+        type=str,
+        default='dp_99_01',
+        help='The config file for the transfer utility function.'
+    )
+    parser = add_experiment_parser(parser)
+    parser = add_agent_parser(parser)
     parser = add_override_parser(parser)
     return parser
 

@@ -91,22 +91,13 @@ class DistAgent(ScalarAgent):
             'policy_l2_reg': self.policy_l2_reg,
         }
 
-    def load_checkpoint(self, checkpoint_id: Optional[int] = None):
-        if checkpoint_id is None or checkpoint_id == -1:
-            chkpt = self.checkpointer.load_last_checkpoint()
-        else:
-            chkpt = self.checkpointer.load_checkpoint(checkpoint_id)
+    def load_checkpoint(self, checkpoint: Checkpoint):
+        self.wgan.load_state_dict(checkpoint.models['wgan'])
+        self.critic_optimiser.load_state_dict(checkpoint.optimisers['critic'])
+        self.generator_optimiser.load_state_dict(checkpoint.optimisers['generator'])
+        super().load_checkpoint(checkpoint=checkpoint)
 
-        if chkpt is None:
-            return
-
-        self.wgan.load_state_dict(chkpt.models['wgan'])
-        self.critic_optimiser.load_state_dict(chkpt.optimisers['critic'])
-        self.generator_optimiser.load_state_dict(chkpt.optimisers['generator'])
-
-        super().load_checkpoint(checkpoint_id=checkpoint_id)
-
-    def save_checkpoint(self):
+    def get_checkpoint(self) -> Checkpoint:
         chkpt = Checkpoint(
             models={'model': self.model.state_dict(), 'wgan': self.wgan.state_dict()},
             optimisers={
@@ -115,7 +106,7 @@ class DistAgent(ScalarAgent):
                 'optimiser': self.optimiser.state_dict(),
             }
         )
-        self.checkpointer.save_checkpoint(chkpt)
+        return chkpt
 
     def scalar_values(self, values: torch.Tensor) -> torch.Tensor:
         return self.u_func(values)
@@ -172,11 +163,12 @@ class DistAgent(ScalarAgent):
         self.generator_optimiser.step()
         return generator_loss.item()
 
-    def train(self, dataset: Optional[Dataset] = None) -> list[DistTrainResults]:
+    def train(self, model_checkpoint: int = 0, dataset: Optional[Dataset] = None) -> list[DistTrainResults]:
         """Train the agent using the distributional critic."""
         self.wgan.train()  # Set the model to training mode.
         self.wgan.to(self.device)  # Move the model to the device.
-        dataset = self.buffer.load_tensor_dataset(self.checkpointer.curr_chkpt)
+        if dataset is None:
+            dataset = self.buffer.load_tensor_dataset(model_checkpoint)
         dataloader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, generator=self.torch_generator)
 
         train_results_lst = []
@@ -237,6 +229,6 @@ class DistAgent(ScalarAgent):
         expected_utility = self.u_func.from_returns(total_returns.to("cpu").detach().numpy())
         return policy_logits.to("cpu").detach().numpy(), expected_utility
 
-    def _add_to_buffer(self, episode: Episode, total_return: Vector):
+    def add_to_buffer(self, episode: Episode, total_return: Vector):
         """Add the episode to the replay buffer."""
         self.buffer.add(episode, total_return)

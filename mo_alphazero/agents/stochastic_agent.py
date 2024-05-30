@@ -2,7 +2,7 @@ import numpy as np
 
 from typing import Optional, Any
 
-from mo_alphazero.utils.custom_types import Action, State, SelectionOutput
+from mo_alphazero.utils.custom_types import Action, SelectionOutput
 from mo_alphazero.trees.tree import Node
 from mo_alphazero.agents.agent import Agent
 

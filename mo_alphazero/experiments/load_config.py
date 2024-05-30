@@ -1,6 +1,21 @@
 import argparse
 from omegaconf import OmegaConf, DictConfig
 
+ARG_DIR_DICT = {
+    'experiment': 'experiment',
+    'agent': 'agent',
+    'utility_function': 'utility_function',
+    'environment': 'environment',
+    'network': 'network',
+    'buffer': 'buffer',
+    'logger': 'logger',
+    'transfer': 'transfer',
+    'transfer_utility_function': 'utility_function',
+    'hyperparams': 'hyperparams',
+}
+
+CONFIG_ARGS = list(ARG_DIR_DICT.keys())
+
 
 def load_parts(config_parts: list[str], args: argparse.Namespace) -> DictConfig:
     """Load a specific list of parts from the configuration files."""
@@ -10,7 +25,7 @@ def load_parts(config_parts: list[str], args: argparse.Namespace) -> DictConfig:
             yaml_file = getattr(args, part)
         except AttributeError:
             continue
-        path = f'{args.config_dir}/{part}/{yaml_file}.yaml'
+        path = f'{args.config_dir}/{ARG_DIR_DICT[part]}/{yaml_file}.yaml'
         with open(path, 'r') as f:
             part_config = OmegaConf.load(f)
         config[part] = part_config
@@ -27,18 +42,7 @@ def override_config(config: DictConfig, args: argparse.Namespace) -> DictConfig:
 
 def load_config(args: argparse.Namespace) -> DictConfig:
     """Load the configuration file from the arguments."""
-    config_parts = [
-        'experiment',
-        'agent',
-        'utility_function',
-        'environment',
-        'network',
-        'buffer',
-        'logger',
-        'hyperparams',
-    ]
-
-    config = load_parts(config_parts, args)
+    config = load_parts(CONFIG_ARGS, args)
     base_search_config = OmegaConf.load(f'{args.config_dir}/agent/base_{config.agent.search_type}.yaml')
     base_net_config = OmegaConf.load(f'{args.config_dir}/agent/base_{config.agent.net_type}.yaml')
     if config.agent.agent is None:

@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 
-from typing import Sequence, Callable, Optional
+from typing import Sequence, Optional
 
 from mo_alphazero.networks.shared import mlp_block, preprocess_state
 
@@ -13,9 +13,9 @@ class WGAN(nn.Module):
             num_objectives: int,
             critic_hidden_dims: Sequence[int] = (64, 64),
             generator_hidden_dims: Sequence[int] = (64, 64),
-            critic_activation_fn: Callable = nn.ReLU,
+            critic_activation: str = 'relu',
             critic_norm: Optional[str] = None,
-            generator_activation_fn: Callable = nn.ReLU,
+            generator_activation: str = 'relu',
             generator_norm: Optional[str] = None,
             latent_space: str = 'uniform',
     ):
@@ -33,7 +33,7 @@ class WGAN(nn.Module):
                 input_dim=critic_input_dim,
                 hidden_dims=critic_hidden_dims,
                 output_dim=critic_output_dim,
-                activation_fn=critic_activation_fn,
+                activation=critic_activation,
                 normalisation=critic_norm,
             ),
         )
@@ -45,7 +45,7 @@ class WGAN(nn.Module):
                 input_dim=generator_input_dim,
                 hidden_dims=generator_hidden_dims,
                 output_dim=generator_output_dim,
-                activation_fn=generator_activation_fn,
+                activation=generator_activation,
                 normalisation=generator_norm,
             ),
         )

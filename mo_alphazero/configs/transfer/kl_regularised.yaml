@@ -1,0 +1,6 @@
+teacher_exp_id: bac891dc-4c8a-4d3c-a8d7-15eb93a7e782
+teacher_checkpoint: -1
+transfer_type: kl_regularised
+planning_budget: 100
+kl_beta: 0.1
+evals: [ prior, greedy ]

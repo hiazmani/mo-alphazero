@@ -8,22 +8,7 @@ from gymnasium.wrappers import TimeLimit
 from typing import Optional
 
 
-def default_timesteps(env_id: str) -> int:
-    if env_id == 'deep-sea-treasure-concave-v0':
-        max_episode_steps = 50
-    elif env_id == 'fishwood-v0':
-        max_episode_steps = 10
-    elif env_id == 'mo-reacher-v4':
-        max_episode_steps = 50
-    elif env_id == 'minecart-v0':
-        max_episode_steps = 1000
-    else:
-        raise NotImplementedError
-    return max_episode_steps
-
-
-def min_max_vec(env_id: str) -> tuple[np.ndarray, np.ndarray]:
-    timesteps = default_timesteps(env_id)
+def min_max_vec(env_id: str, timesteps: int) -> tuple[np.ndarray, np.ndarray]:
     if env_id == 'deep-sea-treasure-concave-v0':
         min_vec = np.array([0, -1 * timesteps])
         max_vec = np.array([124, -19])
@@ -44,6 +29,7 @@ def min_max_vec(env_id: str) -> tuple[np.ndarray, np.ndarray]:
 def make_env(
         env_id: str,
         gamma: float = 1.0,
+        max_episode_steps: int = 100,
         env_args: Optional[dict] = None,
         sticky_actions: bool = False,
         sticky_action_probability: float = 0.25,
@@ -55,7 +41,7 @@ def make_env(
         env = OneHotObservations(env)
     if sticky_actions:
         env = StickyActionsWrapper(env, sticky_action_probability=sticky_action_probability)
-    env = TimeLimit(env, max_episode_steps=default_timesteps(env_id))
+    env = TimeLimit(env, max_episode_steps=max_episode_steps)
     env = mo_gym.MORecordEpisodeStatistics(env, gamma=gamma)
     env.env_id = env_id
     return env, env.reward_space.shape[0]

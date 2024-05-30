@@ -62,33 +62,25 @@ class ScalarAgent(Agent):
             "e_coef": self.e_coef,
         }
 
-    def load_checkpoint(self, checkpoint_id: Optional[int] = None):
-        if checkpoint_id is None or checkpoint_id == -1:
-            chkpt = self.checkpointer.load_last_checkpoint()
-        else:
-            chkpt = self.checkpointer.load_checkpoint(checkpoint_id)
+    def load_checkpoint(self, checkpoint: Checkpoint):
+        self.model.load_state_dict(checkpoint.models["model"])
+        self.optimiser.load_state_dict(checkpoint.optimisers["optimiser"])
 
-        if chkpt is None:
-            return
-
-        self.model.load_state_dict(chkpt.models["model"])
-        self.optimiser.load_state_dict(chkpt.optimisers["optimiser"])
-
-    def save_checkpoint(self):
+    def get_checkpoint(self) -> Checkpoint:
         chkpt = Checkpoint(
             models={"model": self.model.state_dict()},
             optimisers={"optimiser": self.optimiser.state_dict()})
-        self.checkpointer.save_checkpoint(chkpt)
+        return chkpt
 
     def scalar_values(self, values: torch.Tensor) -> torch.Tensor:
         return values
 
-    def train(self, dataset: Optional[Dataset] = None) -> list[ScalarTrainResults]:
+    def train(self, model_checkpoint: int = 0, dataset: Optional[Dataset] = None) -> list[ScalarTrainResults]:
         """Train the model from a dataset of MCTS trajectories."""
         self.model.train()  # Set the model to training mode.
         self.model.to(self.device)  # Move the model to the device.
         if dataset is None:
-            dataset = self.buffer.load_tensor_dataset(self.checkpointer.curr_chkpt)
+            dataset = self.buffer.load_tensor_dataset(model_checkpoint)
         dataset = self._ranked_reward(dataset)
         dataloader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, generator=self.torch_generator)
 
@@ -171,7 +163,7 @@ class ScalarAgent(Agent):
         """Compute the value of a terminal node."""
         return self.u_func(total_reward)
 
-    def _add_to_buffer(self, episode: Episode, total_return: Vector):
+    def add_to_buffer(self, episode: Episode, total_return: Vector):
         """Add the episode to the replay buffer."""
         self.buffer.add(episode, self.u_func(total_return))
 

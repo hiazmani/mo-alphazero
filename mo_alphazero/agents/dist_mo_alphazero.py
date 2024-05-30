@@ -44,7 +44,6 @@ class DistMOAlphaZero(MOAlphaZero, DistAgent):
             e_coef: float = 0.0,
             device: str = "cpu",
             seed: int = 42,
-            checkpoint_dir: str = "checkpoints",
             buffer_dir: str = "replay_buffers",
             exp_id: Optional[str] = None,
     ):
@@ -80,7 +79,6 @@ class DistMOAlphaZero(MOAlphaZero, DistAgent):
             e_coef=e_coef,
             device=device,
             seed=seed,
-            checkpoint_dir=checkpoint_dir,
             buffer_dir=buffer_dir,
             exp_id=exp_id,
         )

@@ -1,8 +1,10 @@
 from __future__ import annotations
 import numpy as np
 
+from typing import Optional
+
 from mo_alphazero.trees.node import Node
-from mo_alphazero.utils.custom_types import Action, Vector, Policy
+from mo_alphazero.utils.custom_types import State, Action, Vector, Policy
 
 
 class Tree:
@@ -31,13 +33,15 @@ class Tree:
         """Return the depth of the tree by recursively traversing the tree."""
         return self._tree_depth(self.root)
 
-    def advance(self, action: Action) -> Node:
+    def advance(self, action: Action, state: State) -> Optional[Node]:
         """Advance the tree by one step."""
-        if action in self.root.children:
+        try:
             self.root = self.root.children[action]
-        else:
-            raise ValueError(f"Action {action} not in root children {self.root.children.keys()}")
-        return self.root
+            if self.root.node_type == 'chance':
+                self.root = self.root.children[np.argmax(state)]
+            return self.root
+        except KeyError:
+            return None
 
     def compute_policy(self) -> Policy:
         """Compute the policy of the root node."""

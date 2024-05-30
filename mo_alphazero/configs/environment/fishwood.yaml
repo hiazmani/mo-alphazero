@@ -1,6 +1,7 @@
 env_id: fishwood-v0
 is_stochastic: true
 gamma: 1.0
+max_episode_steps: 10
 args:
   fishproba: 1.0
   woodproba: 1.0

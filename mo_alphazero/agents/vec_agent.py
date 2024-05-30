@@ -18,9 +18,9 @@ class VecAgent(ScalarAgent):
     def scalar_values(self, values: torch.Tensor) -> torch.Tensor:
         return self.u_func(values)
 
-    def train(self, dataset: Optional[Dataset] = None) -> list[VecTrainResults]:
+    def train(self, model_checkpoint: int = 0, dataset: Optional[Dataset] = None) -> list[VecTrainResults]:
         """Train the model from a dataset of MCTS trajectories."""
-        scalar_train_results = super().train()
+        scalar_train_results = super().train(model_checkpoint=model_checkpoint, dataset=dataset)
         vec_train_results = []
         for res in scalar_train_results:
             vec_result = VecTrainResults(u0=self.u_func(res.v0), **res.__dict__)
@@ -35,7 +35,7 @@ class VecAgent(ScalarAgent):
         """Compute the value of a terminal node."""
         return total_return
 
-    def _add_to_buffer(self, episode: Episode, total_return: Vector):
+    def add_to_buffer(self, episode: Episode, total_return: Vector):
         """Add the episode to the replay buffer."""
         self.buffer.add(episode, total_return)
 
