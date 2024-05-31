@@ -5,8 +5,9 @@ from mo_alphazero.experiments.load_config import load_config
 from mo_alphazero.utils.search_utils import calc_num_experiments
 
 
-def setup_all_sweeps(default_params, agent_combos):
+def setup_all_sweeps(default_params: dict, agent_combos: list[dict]) -> list:
     sweeps = []
+
     for agent_combo in agent_combos:
         args = default_params.copy()
         args.update(agent_combo)
@@ -17,9 +18,12 @@ def setup_all_sweeps(default_params, agent_combos):
         logger_config = config.pop('logger')
         sweep_id = create_sweep(config, sweep_config, logger_config)
         sweeps.append((sweep_id, num_experiments))
+
     for sweep_id, num_experiments in sweeps:
         print(f"Sweep ID: {sweep_id} - Needs {num_experiments} runs.")
+
     print(f'For easy copy and pasting...')
+
     for sweep_id, _ in sweeps:
         print(sweep_id)
     return sweeps
