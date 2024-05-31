@@ -40,7 +40,7 @@ def override_config(config: DictConfig, args: argparse.Namespace) -> DictConfig:
     return config
 
 
-def load_config(args: argparse.Namespace) -> DictConfig:
+def load_config(args: argparse.Namespace | tuple) -> DictConfig:
     """Load the configuration file from the arguments."""
     config = load_parts(CONFIG_ARGS, args)
     base_search_config = OmegaConf.load(f'{args.config_dir}/agent/base_{config.agent.search_type}.yaml')

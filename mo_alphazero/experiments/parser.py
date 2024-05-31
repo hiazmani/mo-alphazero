@@ -102,35 +102,30 @@ def get_transfer_parser() -> argparse.ArgumentParser:
 
 def get_sweep_parser() -> argparse.ArgumentParser:
     """Get the parser for the hyperparameter sweep."""
-    parser = get_run_parser()
-    parser.description = 'Create a hyperparameter sweep.'
+    parser = argparse.ArgumentParser(description='Create a hyperparameter sweep.')
     parser.add_argument(
         '--hyperparams',
         type=str,
         default='scalar_mo_gz',
         help='The path to the sweep config file.'
     )
+    parser = add_experiment_parser(parser)
+    parser = add_agent_parser(parser)
+    parser = add_override_parser(parser)
     return parser
 
 
-def get_hp_search_parser() -> argparse.ArgumentParser:
+def get_agent_runner_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run an agent for a hyperparameter search.")
-    parser.add_argument(
-        "--entity",
-        type=str,
-        default=None,
-        help="The entity to log to.",
-    )
-    parser.add_argument(
-        "--project",
-        type=str,
-        default='MO-AlphaZero',
-        help="The name of the project in the entity.",
-    )
     parser.add_argument(
         "--sweep_id",
         type=str,
         help="The ID of the sweep.",
+    )
+    parser.add_argument(
+        '--run_forever',
+        action='store_true',
+        help='Keep running agents forever.'
     )
     parser = add_experiment_parser(parser)
     parser = add_override_parser(parser)

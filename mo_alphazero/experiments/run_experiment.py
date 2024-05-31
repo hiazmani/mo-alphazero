@@ -48,7 +48,7 @@ def run_single_worker(config: DictConfig):
     """Run an experiment with a single worker."""
     exp_id = str(uuid.uuid4())
     agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
-    logger = init_logger(config)
+    logger = init_logger(config, exp_name=generate_exp_name(config))
     logger.init(agent.config())
     checkpointer = init_checkpointer(config, exp_id)
 
@@ -115,7 +115,7 @@ def run_multi_worker(config: DictConfig):
     """Run an experiment with multiple workers."""
     exp_id = str(uuid.uuid4())
     logger_agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
-    logger = init_logger(config)
+    logger = init_logger(config, exp_name=generate_exp_name(config))
     logger.init(logger_agent.config())
 
     # Override the number of episodes to divide the work among the workers.

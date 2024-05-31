@@ -56,10 +56,9 @@ if __name__ == "__main__":
     parser = get_sweep_parser()
     args = parser.parse_args()
     config = load_config(args)
-    del config.experiment  # This is not part of the sweep config.
-    logger_config = config.pop('logger')  # This is not part of the sweep config.
     num_experiments = calc_num_experiments(config)
     sweep_config = config.pop('hyperparams')
+    logger_config = config.pop('logger')
     sweep_id = create_sweep(config, sweep_config, logger_config)
     print(f"Sweep ID: {sweep_id} - Needs {num_experiments} runs.")
     save_sweep_id(sweep_config, sweep_id)
