@@ -20,22 +20,18 @@ MO_AZ_DIR="${PROJ_DIR}/mo_alphazero"
 CHKPT_DIR="${VSC_SCRATCH}/checkpoints"
 BUFFER_DIR="${VSC_SCRATCH}/replay_buffers"
 
-# Get the experiment id.
+# load virtual environments and set some variables.
+source "${PROJ_DIR}/venv/bin/activate"
+export PYTHONPATH="${PYTHONPATH}:$VSC_SCRATCH/mo-alphazero"
+export WANDB_DIR="$VSC_SCRATCH/MOAZ-wandb"
+
+# Get the sweep id.
 NUM_LINES=$(wc -l <"${PROJ_DIR}"/hpc/sweep_ids.txt)
 LINE=$((${SLURM_ARRAY_TASK_ID} % ${NUM_LINES} + 1))
 SWEEP_ID=$(head -${LINE} ${PROJ_DIR}/hpc/sweep_ids.txt | tail -1)
 
-# Sleep for a random number of seconds to avoid overloading the file system and/or wandb.
-sleep $((($RANDOM % 200) + 1))s
-
-# Set pythonpath
-export PYTHONPATH="${PYTHONPATH}:$VSC_SCRATCH/mo-alphazero"
-
-# Set wandb directory.
-export WANDB_DIR="$VSC_SCRATCH/MOAZ-wandb"
-
-# Load the virtual environment.
-source "${PROJ_DIR}/venv/bin/activate"
+# This forces the jobs to start sequentially. The startup time is estimated at 2 seconds.
+sleep $(((${SLURM_ARRAY_TASK_ID} - 1) * 2))s
 
 # Run the experiments.
 python3 ${MO_AZ_DIR}/experiments/run_agent.py \
