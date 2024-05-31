@@ -38,8 +38,10 @@ export WANDB_DIR="$VSC_SCRATCH/MOAZ-wandb"
 source "${PROJ_DIR}/venv/bin/activate"
 
 # Run the experiments.
-python3 ${MO_AZ_DIR}/experiments/grid_search.py \
+python3 ${MO_AZ_DIR}/experiments/run_agent.py \
   --sweep_id "${SWEEP_ID}" \
   --config_dir "${MO_AZ_DIR}"/configs \
   --experiment hpc_synchronous \
+  --logger base \
+  --run_forever \
   --override_config experiment.checkpoint_dir="${CHKPT_DIR}" experiment.buffer_dir="${BUFFER_DIR}"
