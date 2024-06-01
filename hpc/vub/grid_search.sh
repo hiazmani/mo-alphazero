@@ -1,12 +1,13 @@
 #!/bin/bash
 
-#SBATCH --job-name=grid_search
-#SBATCH --time=24:00:00
+#SBATCH --job-name=moaz_gs
+#SBATCH --time=120:00:00
 #SBATCH --ntasks=1
 #SBATCH --mem=4gb
 #SBATCH --partition=skylake,skylake_mpi
 #SBATCH --mail-user=willem.ropke@vub.be
 #SBATCH --mail-type=ALL
+#SBATCH --output=logs/moaz_gs_%A_%a.out
 #SBATCH --array=1-30
 
 # Load the necessary modules.
