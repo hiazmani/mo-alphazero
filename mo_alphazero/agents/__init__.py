@@ -29,15 +29,8 @@ def init_agent(
     """Initialise an MO-AlphaZero agent."""
     seed_everything(seed)
 
-    env, num_objectives = make_env(
-        env_id=config.environment.env_id,
-        gamma=config.environment.gamma,
-        max_episode_steps=config.environment.max_episode_steps,
-        env_args=config.environment.args,
-        sticky_actions=config.environment.sticky_actions,
-        sticky_action_probability=config.environment.sticky_action_probability,
-    )
-    min_vec, max_vec = min_max_vec(config.environment.env_id, config.environment.max_episode_steps)
+    env, num_objectives = make_env(config.environment)
+    min_vec, max_vec = min_max_vec(config.environment)
     u_func = make_u(config.utility_function, min_vec, max_vec)
 
     # Extract parameters and initialise agent.
@@ -97,7 +90,7 @@ def init_transfer(
 ) -> TransferAgent:
     seed_everything(seed)
 
-    min_vec, max_vec = min_max_vec(config.environment.env_id, config.environment.max_episode_steps)
+    min_vec, max_vec = min_max_vec(config.environment)
     u_func = make_u(config.transfer_utility_function, min_vec, max_vec)
 
     if config.transfer.transfer_type == 'continuing':

@@ -89,7 +89,7 @@ class Agent:
         assert isinstance(env.observation_space, gym.spaces.Box)
         assert isinstance(env.action_space, gym.spaces.Discrete)
         self.obs_dim = np.prod(env.observation_space.shape)
-        self.num_actions = env.action_space.n
+        self.num_actions = int(env.action_space.n)
 
         # Initialise the buffer.
         self.buffer = ReplayBuffer(
@@ -234,13 +234,14 @@ class Agent:
     def policy_value(self) -> np.ndarray:
         """Compute the value of the current policy."""
         with torch.no_grad():
-            state, accrued_reward, _ = self._reset_env()
+            state, accrued_reward, action_mask, _ = self._reset_env()
             _, value = self.get_logits_and_value(state, accrued_reward, device=self.device)
         return value
 
-    def prior_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
+    def prior_policy(self, state: State, accrued_reward: Vector, action_mask: np.ndarray) -> PolicyOutput:
         """Compute the policy and value using the model."""
         logits, value = self.get_logits_and_value(state, accrued_reward)
+        logits = np.where(action_mask, logits, -np.inf)
         policy = softmax(logits)
         policy_out = PolicyOutput(
             action=self.np_generator.choice(self.num_actions, p=policy),
@@ -249,8 +250,8 @@ class Agent:
         )
         return policy_out
 
-    def prior_greedy_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
-        prior_policy_out = self.prior_policy(state, accrued_reward)
+    def prior_greedy_policy(self, state: State, accrued_reward: Vector, action_mask: np.ndarray) -> PolicyOutput:
+        prior_policy_out = self.prior_policy(state, accrued_reward, action_mask)
         action = np.argmax(prior_policy_out.policy)
         greedy_policy = np.zeros(self.num_actions)
         greedy_policy[action] = 1
@@ -278,10 +279,9 @@ class Agent:
     ) -> Node:
         raise NotImplementedError
 
-    def _instantiate_tree_from_root(self, root_state: State, accrued_reward: Vector):
+    def _instantiate_tree_from_root(self, root_state: State, accrued_reward: Vector, action_mask: np.ndarray):
         """Initializes tree state at search root."""
         prior_logits, value = self.get_logits_and_value(root_state, accrued_reward)
-        root_valid_actions = np.ones(self.num_actions, dtype=bool)
 
         if self.add_dirichlet_noise:
             self._add_dirichlet_noise(prior_logits)
@@ -290,7 +290,7 @@ class Agent:
             accrued_reward=accrued_reward,
             value=value,
             prior_logits=prior_logits,
-            root_valid_actions=root_valid_actions
+            root_valid_actions=action_mask,
         )
         self.tree = Tree(
             root=root_node,
@@ -321,20 +321,20 @@ class Agent:
             action = self._select_action(current_node)
         selection_output = SelectionOutput(
             action=action,
-            next_state=next_state,
             reward=reward,
+            next_state=next_state,
             done=terminated or truncated,
-            should_expand=should_expand
+            should_expand=should_expand,
+            info=info,
         )
         return current_node, selection_output
 
-    def _get_valid_actions(self, state: State) -> np.ndarray:
+    def _get_valid_actions(self, info: dict) -> np.ndarray:
         """Get the valid actions in the current state."""
-        try:
-            valid_actions = self.mcts_env._legal_moves()  # Use the environment method if available.
-            return valid_actions
-        except AttributeError:
-            return np.ones(self.num_actions, dtype=bool)  # Assume all actions are valid.
+        if 'action_mask' in info:
+            return info['action_mask']
+        else:
+            return np.ones(self.num_actions, dtype=bool)
 
     def _expand(self, current_node: Node, selection_output: SelectionOutput) -> Node:
         """Perform the expansion step of AlphaZero."""
@@ -345,13 +345,12 @@ class Agent:
         else:
             prior_logits, value = self.get_logits_and_value(selection_output.next_state, accrued_reward)
 
-        valid_actions = self._get_valid_actions(selection_output.next_state)
         current_node = current_node.expand(
             action=selection_output.action,
             reward=selection_output.reward,
             value=value,
             children_prior_logits=prior_logits,
-            valid_actions=valid_actions,
+            valid_actions=self._get_valid_actions(selection_output.info),
             node_type='decision'
         )
         return current_node
@@ -368,22 +367,23 @@ class Agent:
             parent_node.value = parent_node.value + (total_ret - parent_node.value) / parent_visits  # Parent update.
             current_node = parent_node  # Update node.
 
-    def search_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
+    def search_policy(self, state: State, accrued_reward: Vector, action_mask: np.ndarray) -> PolicyOutput:
         raise NotImplementedError
 
-    def _reset_env(self) -> tuple[State, Vector, int]:
+    def _reset_env(self) -> tuple[State, Vector, np.ndarray, int]:
         """Reset the environment and return the initial state."""
-        state, _ = self.env.reset()
+        state, info = self.env.reset()
         accrued_reward = np.zeros(self.num_objectives)
-        return state, accrued_reward, 0
+        action_mask = self._get_valid_actions(info)
+        return state, accrued_reward, action_mask, 0
 
     def collect_episode(self, policy: PolicyFunc) -> tuple[Episode, Vector]:
         transitions = []
-        state, accrued_reward, timestep = self._reset_env()
+        state, accrued_reward, action_mask, timestep = self._reset_env()
         self.tree = None
 
         while 1:
-            policy_out = policy(state, accrued_reward)
+            policy_out = policy(state, accrued_reward, action_mask)
             next_state, reward, terminated, truncated, info = self.env.step(policy_out.action)
             reward = np.array(reward)
 
@@ -400,6 +400,7 @@ class Agent:
 
             state = next_state
             accrued_reward = accrued_reward + (self.gamma ** timestep) * reward
+            action_mask = self._get_valid_actions(info)
             timestep += 1
 
             if terminated or truncated:

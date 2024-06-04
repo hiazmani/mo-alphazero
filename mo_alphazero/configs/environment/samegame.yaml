@@ -1,0 +1,15 @@
+env_id: mosame_game_v0
+framework: momaland
+is_stochastic: false
+gamma: 1.0
+max_episode_steps: 50
+args:
+  board_width: 15
+  board_height: 15
+  num_colors: 2
+  num_agents: 1
+  team_rewards: true
+  color_rewards: true
+wrappers: [ to_info ]
+sticky_actions: false
+sticky_action_probability: 0.25

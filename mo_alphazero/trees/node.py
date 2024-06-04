@@ -25,7 +25,7 @@ class Node:
         self.accrued_reward = accrued_reward
         self.raw_value = np.copy(value)
         self.value = value
-        self.children_prior_logits = children_prior_logits
+        self.children_prior_logits = np.where(valid_actions, children_prior_logits, -np.inf)
         self.valid_actions = valid_actions
         self.parent = parent
         self.node_type = node_type

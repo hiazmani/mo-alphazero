@@ -2,46 +2,76 @@ import numpy as np
 import gymnasium as gym
 import mo_gymnasium as mo_gym
 
+from omegaconf import DictConfig
+from gymnasium.wrappers import TimeLimit
+from momaland.utils.env import MOAECEnv
+
+from mo_alphazero.environments.to_info_wrapper import ToInfoWrapper
 from mo_alphazero.environments.one_hot_wrapper import OneHotObservations
 from mo_alphazero.environments.sticky_actions_wrapper import StickyActionsWrapper
-from gymnasium.wrappers import TimeLimit
-from typing import Optional
+from mo_alphazero.environments.single_agent_wrapper import SingleAgentWrapper
 
 
-def min_max_vec(env_id: str, timesteps: int) -> tuple[np.ndarray, np.ndarray]:
-    if env_id == 'deep-sea-treasure-concave-v0':
-        min_vec = np.array([0, -1 * timesteps])
+def min_max_vec(config: DictConfig) -> tuple[np.ndarray, np.ndarray]:
+    if config.env_id == 'deep-sea-treasure-concave-v0':
+        min_vec = np.array([0, -1 * config.max_episode_steps])
         max_vec = np.array([124, -19])
-    elif env_id == 'fishwood-v0':
+    elif config.env_id == 'fishwood-v0':
         min_vec = np.array([0.0, 0.0])
-        max_vec = np.array([1.0 * timesteps, 1.0 * timesteps])
-    elif env_id == 'minecart-v0':
-        min_vec = np.array([0, 0, -1 * timesteps])
+        max_vec = np.array([1.0, 1.0]) * config.max_episode_steps
+    elif config.env_id == 'minecart-v0':
+        min_vec = np.array([0, 0, -1 * config.max_episode_steps])
         max_vec = np.array([1.5, 1.5, 0.])
-    elif env_id == 'mo-reacher-v4':
-        min_vec = np.array([-1, -1, -1, -1]) * timesteps
-        max_vec = np.array([1, 1, 1, 1]) * timesteps
+    elif config.env_id == 'mo-reacher-v4':
+        min_vec = np.array([-1, -1, -1, -1]) * config.max_episode_steps
+        max_vec = np.array([1, 1, 1, 1]) * config.max_episode_steps
+    elif config.env_id == 'mosame_game_v0':
+        num_objectives = config.args.num_colors
+        min_vec = np.full(num_objectives, -config.max_episode_steps)
+        max_vec = np.full(num_objectives, config.max_episode_steps)
     else:
         raise NotImplementedError
     return min_vec, max_vec
 
 
-def make_env(
-        env_id: str,
-        gamma: float = 1.0,
-        max_episode_steps: int = 100,
-        env_args: Optional[dict] = None,
-        sticky_actions: bool = False,
-        sticky_action_probability: float = 0.25,
-) -> tuple[gym.Env, int]:
-    """Create the environment."""
-    env_args = env_args or {}
-    env = mo_gym.make(env_id, **env_args)
-    if env_id == 'deep-sea-treasure-concave-v0' or env_id == 'fishwood-v0':
+def add_wrappers(env: gym.Env, config: DictConfig) -> gym.Env:
+    if 'to_info' in config.wrappers:
+        env = ToInfoWrapper(env)
+    if 'one_hot_observations' in config.wrappers:
         env = OneHotObservations(env)
-    if sticky_actions:
-        env = StickyActionsWrapper(env, sticky_action_probability=sticky_action_probability)
-    env = TimeLimit(env, max_episode_steps=max_episode_steps)
-    env = mo_gym.MORecordEpisodeStatistics(env, gamma=gamma)
-    env.env_id = env_id
+    if config.sticky_actions:
+        env = StickyActionsWrapper(env, sticky_action_probability=config.sticky_action_probability)
+    env = TimeLimit(env, max_episode_steps=config.max_episode_steps)
+    env = mo_gym.MORecordEpisodeStatistics(env, gamma=config.gamma)
+    env.env_id = config.env_id
+    return env
+
+
+def make_mo_gymnasium_env(config: DictConfig) -> gym.Env:
+    """Create the environment."""
+    env_args = config.args or {}
+    env = mo_gym.make(config.env_id, **env_args)
+    env = add_wrappers(env, config)
+    return env
+
+
+def make_momaland_env(config: DictConfig) -> MOAECEnv:
+    if config.env_id == 'mosame_game_v0':
+        from momaland.envs.samegame import mosame_game_v0 as _env
+    else:
+        raise ValueError(f'Unknown environment: {config.env_id}')
+    env_args = config.args or {}
+    env = _env.raw_env(**env_args)
+    env = SingleAgentWrapper(env)
+    env = add_wrappers(env, config)
+    return env
+
+
+def make_env(config: DictConfig) -> tuple[gym.Env | MOAECEnv, int]:
+    if config.framework == 'momaland':
+        env = make_momaland_env(config)
+    elif config.framework == 'mo-gymnasium':
+        env = make_mo_gymnasium_env(config)
+    else:
+        raise ValueError(f'Unknown framework: {config.framework}')
     return env, env.reward_space.shape[0]

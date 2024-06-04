@@ -76,4 +76,5 @@ def conv2d_block(
 
 def preprocess_state(state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
     """Preprocess the state by concatenating the accrued reward."""
-    return torch.cat([state, accrued_reward], dim=-1)
+    state_shape = accrued_reward.shape[:-1] + (-1,)
+    return torch.cat([state.view(state_shape), accrued_reward], dim=-1)

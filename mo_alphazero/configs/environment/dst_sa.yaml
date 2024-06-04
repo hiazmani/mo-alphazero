@@ -1,7 +1,9 @@
 env_id: deep-sea-treasure-concave-v0
+framework: mo-gymnasium
 is_stochastic: true
 gamma: 1.0
 max_episode_steps: 50
 args: null
+wrappers: [ one_hot_observations ]
 sticky_actions: true
 sticky_action_probability: 0.25

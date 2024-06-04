@@ -80,10 +80,11 @@ class PolicyOutput:
 @dataclass
 class SelectionOutput:
     action: Action
-    next_state: State
     reward: Vector
+    next_state: State
     done: bool
     should_expand: bool
+    info: dict
 
 
 @dataclass
@@ -96,5 +97,5 @@ class WorkerInput:
 
 TrainResults: TypeAlias = Union[VecTrainResults, DistTrainResults]
 Episode: TypeAlias = list[Transition]
-PolicyFunc: TypeAlias = Callable[[State, Vector], PolicyOutput]
+PolicyFunc: TypeAlias = Callable[[State, Vector, np.ndarray], PolicyOutput]
 ModelOutput: TypeAlias = tuple[torch.Tensor, Optional[torch.Tensor], Optional[torch.Tensor]]

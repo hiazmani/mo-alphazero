@@ -1,9 +1,11 @@
 env_id: fishwood-v0
+framework: mo-gymnasium
 is_stochastic: true
 gamma: 1.0
 max_episode_steps: 10
 args:
   fishproba: 1.0
   woodproba: 1.0
+wrappers: [ one_hot_observations ]
 sticky_actions: false
 sticky_action_probability: 0.25

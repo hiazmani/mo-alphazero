@@ -70,9 +70,9 @@ class MOAlphaZero(Agent):
         values = q_utilities + self.puct_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
         return np.argmax(values)
 
-    def search_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
+    def search_policy(self, state: State, accrued_reward: Vector, action_mask: np.ndarray) -> PolicyOutput:
         """Perform AlphaZero type search to get the policy."""
-        self._instantiate_tree_from_root(state, accrued_reward)
+        self._instantiate_tree_from_root(state, accrued_reward, action_mask)
 
         for rollout in range(self.num_rollouts):
             self.mcts_env = deepcopy(self.env)

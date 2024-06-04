@@ -40,7 +40,7 @@ class MOGumbelZero(Agent):
 
         # Initialise MO Gumbel-AlphaZero variables.
         self._select_action = self._deterministic_action_selection
-        self.max_num_considered_actions = max(self.num_actions, max_num_considered_actions)
+        self.max_num_considered_actions = max_num_considered_actions
         self.gumbel_scale = gumbel_scale
         self.c_visit = c_visit
         self.c_scale = c_scale
@@ -84,12 +84,19 @@ class MOGumbelZero(Agent):
         """A monotonically increasing transformation of the Q-values."""
         return (self.c_visit + max(current_node.children_visits)) * self.c_scale * q_values
 
-    def _get_top_m(self, state: State, accrued_reward: Vector) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def _get_top_m(
+            self,
+            state: State,
+            accrued_reward: Vector,
+            action_mask: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Perform the Gumbel top-k trick to sample from a categorical distribution."""
         gumbel_sample = self.np_generator.gumbel(loc=0.0, scale=self.gumbel_scale, size=(self.num_actions,))
         logits, _ = self.get_logits_and_value(state, accrued_reward)
+        logits = np.where(action_mask, logits, -np.inf)
         noisy_logits = logits + gumbel_sample
-        top_m = np.argsort(noisy_logits)[::-1][:self.max_num_considered_actions]
+        m = min(self.max_num_considered_actions, np.sum(action_mask))
+        top_m = np.argsort(noisy_logits)[::-1][:m]
         return top_m, logits, gumbel_sample
 
     def _score_considered(
@@ -104,15 +111,15 @@ class MOGumbelZero(Agent):
         scores = gumbel_vars[remaining_actions] + logits[remaining_actions] + self._sigma(root_node, top_m_q_values)
         return scores
 
-    def search_policy(self, state: State, accrued_reward: Vector) -> PolicyOutput:
+    def search_policy(self, state: State, accrued_reward: Vector, action_mask: np.ndarray) -> PolicyOutput:
         """Perform Gumbel-AlphaZero type search to get the policy."""
-        self._instantiate_tree_from_root(state, accrued_reward)
+        self._instantiate_tree_from_root(state, accrued_reward, action_mask)
 
-        remaining_actions, logits, gumbel_vars = self._get_top_m(state, accrued_reward)
-        visits_top_m = self.num_rollouts / math.log2(self.max_num_considered_actions)
+        remaining_actions, logits, gumbel_vars = self._get_top_m(state, accrued_reward, action_mask)
+        visits_top_m = self.num_rollouts / math.log2(len(remaining_actions))
 
         while len(remaining_actions) > 1:
-            visits_per_action = math.floor(visits_top_m * (1 / len(remaining_actions)))
+            visits_per_action = max(1, math.floor(visits_top_m * (1 / len(remaining_actions))))
             for root_action in remaining_actions:
                 for i in range(visits_per_action):
                     self.mcts_env = deepcopy(self.env)
@@ -124,7 +131,8 @@ class MOGumbelZero(Agent):
 
             scores = self._score_considered(remaining_actions, logits, gumbel_vars)
             action_ranking = remaining_actions[np.argsort(scores)]
-            remaining_actions = np.split(action_ranking, 2)[1]
+            action_split = len(remaining_actions) // 2
+            remaining_actions = action_ranking[:action_split]
 
         assert remaining_actions.size == 1  # Ensure that only one action remains.
 
