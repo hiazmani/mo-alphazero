@@ -1,6 +1,7 @@
 env_id: mosame_game_v0
 framework: momaland
 is_stochastic: false
+image_env: true
 gamma: 1.0
 max_episode_steps: 50
 args:
@@ -10,6 +11,6 @@ args:
   num_agents: 1
   team_rewards: true
   color_rewards: true
-wrappers: [ to_info ]
+wrappers: [ samegame ]
 sticky_actions: false
 sticky_action_probability: 0.25

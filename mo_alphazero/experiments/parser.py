@@ -45,7 +45,7 @@ def add_agent_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
     parser.add_argument(
         '--environment',
         type=str,
-        default='samegame',
+        default='dst',
         help='The config file for the environment.'
     )
     parser.add_argument(

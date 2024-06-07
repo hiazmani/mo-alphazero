@@ -1,19 +1,26 @@
 import gymnasium as gym
+import numpy as np
+
 from gymnasium import spaces
 
 from typing import Any, Optional
 
 
-class ToInfoWrapper(gym.Wrapper):
+class SamegameWrapper(gym.Wrapper):
+    """A wrapper for samegame to correct the dict observation and reshape the observation."""
     def __init__(self, env: gym.Env):
-        assert isinstance(env.observation_space, spaces.Dict), "Only supports environments with Dict observation space."
         super().__init__(env)
-
-        self.env.observation_space = env.observation_space.spaces['observation']
+        assert isinstance(env.observation_space, spaces.Dict)
+        old_obs_space = env.observation_space.spaces['observation']
+        old_obs_shape = old_obs_space.shape
+        new_obs_shape = (old_obs_shape[-1], *old_obs_shape[:-1])
+        new_obs_space = spaces.Box(0, 1, new_obs_shape, dtype=old_obs_space.dtype)
+        self.env.observation_space = new_obs_space
 
     @staticmethod
     def _restructure_obs_and_info(dict_obs: dict, infos: dict) -> tuple[Any, dict]:
         obs = dict_obs.pop('observation')
+        obs = np.moveaxis(obs, -1, 0)  # Move the channel axis to the front.
         infos.update(dict_obs)
         return obs, infos
 

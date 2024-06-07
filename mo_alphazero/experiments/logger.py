@@ -61,10 +61,12 @@ class Logger:
         self.start_time = time.time()
         self.print_log(f'Experiment: {self.exp_name} - Start: {datetime.datetime.now()}')
 
-    def finish(self,
-               mcts: Optional[RolloutResults] = None,
-               prior: Optional[RolloutResults] = None,
-               greedy: Optional[RolloutResults] = None):
+    def finish(
+            self,
+            mcts: Optional[RolloutResults] = None,
+            prior: Optional[RolloutResults] = None,
+            greedy: Optional[RolloutResults] = None
+    ):
         """Close wandb."""
         if self.use_wandb:
             if mcts is not None:
@@ -78,6 +80,7 @@ class Logger:
                 wandb.run.summary['greedy_neu'] = greedy.neu
             wandb.finish()
         self.stop_time = time.time()
+        self.log_eval_rollouts(mcts, prior, greedy)
         self.print_log(f'Experiment duration: {self.stop_time - self.start_time:.2f} s')
 
     def print_log(self, msg: str):
@@ -123,3 +126,15 @@ class Logger:
         }
         self.print_log(log_str)
         self.wandb_log(log_dict)
+
+    def log_eval_rollouts(
+            self,
+            mcts: Optional[RolloutResults] = None,
+            prior: Optional[RolloutResults] = None,
+            greedy: Optional[RolloutResults] = None,
+    ):
+        """Log the evaluation rollouts."""
+        for name, rollout in zip(['MCTS', 'Prior', 'Greedy'], [mcts, prior, greedy]):
+            if rollout is not None:
+                log_str = f'{name} | EU: {rollout.eu:.2f} | NEU: {rollout.neu:.2f}'
+                self.print_log(log_str)

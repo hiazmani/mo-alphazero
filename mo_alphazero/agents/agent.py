@@ -88,7 +88,8 @@ class Agent:
         # Extract environment properties.
         assert isinstance(env.observation_space, gym.spaces.Box)
         assert isinstance(env.action_space, gym.spaces.Discrete)
-        self.obs_dim = np.prod(env.observation_space.shape)
+        self.obs_dim = env.observation_space.shape
+        self.num_states = int(np.prod(self.obs_dim))  # Assume each entry is binary.
         self.num_actions = int(env.action_space.n)
 
         # Initialise the buffer.
@@ -234,9 +235,12 @@ class Agent:
     def policy_value(self) -> np.ndarray:
         """Compute the value of the current policy."""
         with torch.no_grad():
-            state, accrued_reward, action_mask, _ = self._reset_env()
-            _, value = self.get_logits_and_value(state, accrued_reward, device=self.device)
-        return value
+            values = []
+            for _ in range(self.num_episodes):  # Necessary when the initial state is stochastic.
+                state, accrued_reward, action_mask, _ = self._reset_env()
+                _, value = self.get_logits_and_value(state, accrued_reward, device=self.device)
+                values.append(value)
+        return np.mean(values)
 
     def prior_policy(self, state: State, accrued_reward: Vector, action_mask: np.ndarray) -> PolicyOutput:
         """Compute the policy and value using the model."""

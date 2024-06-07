@@ -4,6 +4,8 @@ import torch.nn as nn
 
 from typing import Callable, Sequence, Optional
 
+from view_layer import View
+
 
 def load_activation(activation: str) -> Callable:
     if activation == 'relu':
@@ -54,27 +56,29 @@ def mlp_block(
 def conv2d_block(
         input_dim: int,
         output_dim: int,
+        height: int,
+        width: int,
         hidden_dims: Sequence[int],
-        activation_fn: Callable = nn.ReLU,
+        kernel_sizes: Sequence[int],
+        strides: Sequence[int],
+        paddings: Sequence[int],
+        activation: str = 'relu',
         normalisation: Optional[str] = None,
 ) -> nn.Sequential:
     """Create a block of 2D convolutional layers with specified activations."""
     layers = []
     dims = [input_dim, ] + list(hidden_dims)
-    for d_in, d_out in zip(dims[:-1], dims[1:]):
-        layers.append(nn.Conv2d(d_in, d_out, kernel_size=3, stride=1, padding=1))
+    activation_fn = load_activation(activation)
+
+    for d_in, d_out, kernel_size, stride, padding in zip(dims[:-1], dims[1:], kernel_sizes, strides, paddings):
+        layers.append(nn.Conv2d(d_in, d_out, kernel_size=kernel_size, stride=stride, padding=padding))
         if normalisation == 'batch':
             layers.append(nn.BatchNorm2d(d_out))
         elif normalisation == 'layer':
             layers.append(nn.LayerNorm(d_out))
         layers.append(activation_fn())
 
-    layers.append(nn.Flatten())  # Consider the output of the convolutional layers as a feature vector.
-    layers.append(nn.Linear(dims[-1], output_dim))  # Apply a final linear layer to get the output dimension.
+    layers.append(View())  # Consider the output of the convolutional layers as a feature vector.
+    flat_dim = hidden_dims[-1] * height * width
+    layers.append(nn.Linear(flat_dim, output_dim))  # Apply a final linear layer to get the output dimension.
     return nn.Sequential(*layers)
-
-
-def preprocess_state(state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
-    """Preprocess the state by concatenating the accrued reward."""
-    state_shape = accrued_reward.shape[:-1] + (-1,)
-    return torch.cat([state.view(state_shape), accrued_reward], dim=-1)

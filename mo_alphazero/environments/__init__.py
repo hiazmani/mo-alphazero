@@ -6,7 +6,7 @@ from omegaconf import DictConfig
 from gymnasium.wrappers import TimeLimit
 from momaland.utils.env import MOAECEnv
 
-from mo_alphazero.environments.to_info_wrapper import ToInfoWrapper
+from mo_alphazero.environments.samegame_wrapper import SamegameWrapper
 from mo_alphazero.environments.one_hot_wrapper import OneHotObservations
 from mo_alphazero.environments.sticky_actions_wrapper import StickyActionsWrapper
 from mo_alphazero.environments.single_agent_wrapper import SingleAgentWrapper
@@ -35,8 +35,8 @@ def min_max_vec(config: DictConfig) -> tuple[np.ndarray, np.ndarray]:
 
 
 def add_wrappers(env: gym.Env, config: DictConfig) -> gym.Env:
-    if 'to_info' in config.wrappers:
-        env = ToInfoWrapper(env)
+    if 'samegame' in config.wrappers:
+        env = SamegameWrapper(env)
     if 'one_hot_observations' in config.wrappers:
         env = OneHotObservations(env)
     if config.sticky_actions:

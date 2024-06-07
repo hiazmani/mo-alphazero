@@ -3,11 +3,10 @@ import torch.nn as nn
 from omegaconf import DictConfig
 from mo_alphazero.networks.extended_network import ExtendedNetwork
 from mo_alphazero.networks.wgan import WGAN
-from typing import Callable
 
 
 def init_network(
-        obs_dim: int,
+        obs_dim: tuple[int, ...],
         num_objectives: int,
         num_actions: int,
         config: DictConfig
@@ -22,21 +21,13 @@ def init_network(
             obs_dim,
             num_objectives,
             num_actions,
-            target=config.target,
-            feature_encoder_dims=config.feature_encoder_dims,
-            policy_hidden_dims=config.policy_hidden_dims,
-            value_hidden_dims=config.value_hidden_dims,
-            activation=config.activation,
+            config=config,
         )
     elif config.network_type == 'WGAN':
         network = WGAN(
             obs_dim,
             num_objectives,
-            critic_hidden_dims=config.critic_hidden_dims,
-            generator_hidden_dims=config.generator_hidden_dims,
-            critic_activation=config.critic_activation,
-            generator_activation=config.generator_activation,
-            latent_space=config.latent_space,
+            config=config,
         )
     else:
         raise ValueError(f"Network {config.network_type} not supported.")

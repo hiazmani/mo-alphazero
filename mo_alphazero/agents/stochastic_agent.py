@@ -50,7 +50,7 @@ class StochasticAgent(Agent):
             reward=np.zeros(self.num_objectives),  # Associate a zero reward with moving to a chance node.
             value=current_node.value,  # Take value of the decision node.
             children_prior_logits=np.zeros(self.num_actions),  # This should never be used.
-            valid_actions=np.ones(self.obs_dim, dtype=bool),  # Assume we can go to every next state.
+            valid_actions=np.ones(self.num_states, dtype=bool),  # Assume we can go to every next state.
             node_type='chance'
         )
         return self._expand_chance_node(current_node, selection_output)  # Expand the chance node too.
