@@ -35,7 +35,7 @@ SWEEP_ID=$(head -${LINE} ${PROJ_DIR}/hpc/sweep_ids.txt | tail -1)
 sleep $(((${SLURM_ARRAY_TASK_ID} - 1) * 2))s
 
 # Run the experiments.
-python3 ${MO_AZ_DIR}/experiments/run_agent.py \
+python3 ${MO_AZ_DIR}/optimisation/run_agent.py \
   --sweep_id "${SWEEP_ID}" \
   --config_dir "${MO_AZ_DIR}"/configs \
   --experiment hpc_synchronous \
