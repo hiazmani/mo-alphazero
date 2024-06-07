@@ -4,7 +4,7 @@ import torch.nn as nn
 
 from typing import Callable, Sequence, Optional
 
-from view_layer import View
+from mo_alphazero.networks.view_layer import View
 
 
 def load_activation(activation: str) -> Callable:

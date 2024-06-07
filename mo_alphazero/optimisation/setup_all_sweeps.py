@@ -1,6 +1,6 @@
 from collections import namedtuple
 
-from mo_alphazero.experiments.setup_sweep import create_sweep
+from mo_alphazero.optimisation.setup_sweep import create_sweep
 from mo_alphazero.experiments.load_config import load_config
 from mo_alphazero.utils.search_utils import calc_num_experiments
 
@@ -35,7 +35,7 @@ if __name__ == '__main__':
         'experiment': 'hpc_synchronous',
         'logger': 'base',
         'utility_function': 'dp_99_01',
-        'environment': 'dst',
+        'environment': 'dst_sa',
         'buffer': 'base',
         'override_config': None,
     }

@@ -36,10 +36,11 @@ class StochasticAgent(Agent):
 
         selection_output = SelectionOutput(
             action=action,
-            next_state=next_state,
             reward=reward,
+            next_state=next_state,
             done=terminated or truncated,
-            should_expand=should_expand
+            should_expand=should_expand,
+            info=info,
         )
         return current_node, selection_output
 
@@ -49,7 +50,7 @@ class StochasticAgent(Agent):
             action=selection_output.action,
             reward=np.zeros(self.num_objectives),  # Associate a zero reward with moving to a chance node.
             value=current_node.value,  # Take value of the decision node.
-            children_prior_logits=np.zeros(self.num_actions),  # This should never be used.
+            children_prior_logits=np.zeros(self.num_states),  # This should never be used.
             valid_actions=np.ones(self.num_states, dtype=bool),  # Assume we can go to every next state.
             node_type='chance'
         )

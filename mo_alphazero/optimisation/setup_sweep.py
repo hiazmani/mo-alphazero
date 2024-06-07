@@ -10,10 +10,10 @@ from mo_alphazero.utils.search_utils import calc_num_experiments
 
 
 def add_params_layers(config: dict) -> dict:
-    assert type(config) == dict
+    assert isinstance(config, dict)
     new_config = {}
     for key, value in config.items():
-        if type(value) == dict:
+        if isinstance(value, dict):
             if len(value.keys()) == 1 and "values" in value:
                 new_config[key] = value
             else:
