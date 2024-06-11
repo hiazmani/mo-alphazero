@@ -132,7 +132,7 @@ class MOGumbelZero(Agent):
             scores = self._score_considered(remaining_actions, logits, gumbel_vars)
             action_ranking = remaining_actions[np.argsort(scores)]
             action_split = len(remaining_actions) // 2
-            remaining_actions = action_ranking[:action_split]
+            remaining_actions = action_ranking[action_split:]
 
         assert remaining_actions.size == 1  # Ensure that only one action remains.
 
