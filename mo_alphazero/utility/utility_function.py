@@ -61,14 +61,6 @@ class UtilityFunction:
         """Normalise the utility function."""
         return (utilities - self.min_u) / (self.max_u - self.min_u)
 
-    def from_dist(self,
-                  atoms: torch.Tensor,
-                  distribution: Categorical,
-                  normalise: bool = False
-                  ) -> torch.Tensor:
-        """Calculate the expected utility from a distribution."""
-        return None
-
     def _array_from_returns(self, returns: np.ndarray) -> np.ndarray:
         """Calculate the expected utility from returns."""
         utilities = self.u_func_b_np(returns)
