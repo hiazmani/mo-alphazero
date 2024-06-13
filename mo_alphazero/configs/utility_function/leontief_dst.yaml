@@ -1,0 +1,4 @@
+u_name: leontief
+coefficients: [ 2, 8 ]
+offset: [ 0, 50 ]
+scale: 1
