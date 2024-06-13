@@ -18,7 +18,11 @@ def make_u(u_config: DictConfig, min_vec: np.ndarray, max_vec: np.ndarray) -> Ut
             u_config=OmegaConf.to_container(u_config, resolve=True),
         )
     elif u_config.u_name == 'leontief':
-        np_leontief, torch_leontief = make_leontief(u_config.coefficients)
+        np_leontief, torch_leontief = make_leontief(
+            coefficients=u_config.coefficients,
+            offset=u_config.offset,
+            scale=u_config.scale,
+        )
         f = UtilityFunction(
             u_func_np=np_leontief,
             u_func_torch=torch_leontief,

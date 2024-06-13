@@ -1,6 +1,7 @@
 import torch
 import numpy as np
-from typing import Callable
+
+from typing import Callable, Optional
 
 
 def make_dot_product(coefficients: list[float]) -> tuple[Callable, Callable]:
@@ -19,20 +20,30 @@ def make_dot_product(coefficients: list[float]) -> tuple[Callable, Callable]:
     return np_dot_product, torch_dot_product
 
 
-def make_leontief(coefficients: list[float]) -> tuple[Callable, Callable]:
-    """Make a Leontief utility function."""
+def make_leontief(
+        coefficients: list[float],
+        offset: Optional[list[float]] = None,
+        scale: float = 1.
+) -> tuple[Callable, Callable]:
     np_coefficients = np.array(coefficients, dtype=np.float32)
     torch_coefficients = torch.tensor(coefficients, dtype=torch.float32)
 
-    def np_leontief(x: np.ndarray) -> np.ndarray:
-        """Leontief utility function."""
-        return np.min(x / np_coefficients, axis=-1)
+    if offset is None:
+        np_offset = np.zeros(len(coefficients), dtype=np.float32)
+        torch_offset = torch.zeros(len(coefficients), dtype=torch.float32)
+    else:
+        np_offset = np.array(offset, dtype=np.float32)
+        torch_offset = torch.tensor(offset, dtype=torch.float32)
 
-    def torch_leontief(x: torch.Tensor) -> torch.Tensor:
-        """Leontief utility function."""
-        return torch.min(x / torch_coefficients, dim=-1).values
+    def np_offset_scaled_leontief(x: np.ndarray) -> np.ndarray:
+        x = np_offset + x
+        return np.min(x / np_coefficients, axis=-1) * scale
 
-    return np_leontief, torch_leontief
+    def torch_offset_scaled_leontief(x: torch.Tensor) -> torch.Tensor:
+        x = torch_offset + x
+        return torch.min(x / torch_coefficients, dim=-1).values * scale
+
+    return np_offset_scaled_leontief, torch_offset_scaled_leontief
 
 
 def make_cobb_douglas(exponents: list[float]) -> tuple[Callable, Callable]:

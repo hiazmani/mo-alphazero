@@ -10,31 +10,39 @@ from torch.distributions import Categorical
 class UtilityFunction:
     """A utility function that maps returns to a utility value."""
 
-    def __init__(self,
-                 u_func_np: Callable,
-                 u_func_torch: Callable,
-                 min_vec: Optional[Vector] = None,
-                 max_vec: Optional[Vector] = None,
-                 u_func_b_np: Optional[Callable] = None,
-                 u_func_b_torch: Optional[Callable] = None,
-                 u_config: dict = None,
-                 ):
+    def __init__(
+            self,
+            u_func_np: Optional[Callable] = None,
+            u_func_torch: Optional[Callable] = None,
+            min_vec: Optional[Vector] = None,
+            max_vec: Optional[Vector] = None,
+            min_u: Optional[float] = None,
+            max_u: Optional[float] = None,
+            u_func_b_np: Optional[Callable] = None,
+            u_func_b_torch: Optional[Callable] = None,
+            u_config: dict = None,
+    ):
+        assert u_func_np is not None or u_func_torch is not None
+
         self.u_func_np = u_func_np
         self.u_func_torch = u_func_torch
 
         self.u_func_b_np = u_func_b_np if u_func_b_np is not None else u_func_np
         self.u_func_b_torch = u_func_b_torch if u_func_b_torch is not None else u_func_torch
 
-        assert min_vec is not None and max_vec is not None
         self.min_vec = min_vec
         self.max_vec = max_vec
-        self.min_u = self(min_vec, normalise=False)
-        self.max_u = self(max_vec, normalise=False)
+        self.min_u = min_u if min_u or min_vec is None else self(min_vec)
+        self.max_u = max_u if max_u or max_vec is None else self(max_vec)
 
-        self.u_name = u_config['u_name']
+        self.u_name = u_config['u_name'] if u_config else u_func_np.__name__
         self.u_config = u_config
 
-    def __call__(self, vec: Union[np.ndarray, torch.Tensor], normalise: bool = False) -> Union[np.ndarray, torch.Tensor]:
+    def __call__(
+            self,
+            vec: Union[np.ndarray, torch.Tensor],
+            normalise: bool = False
+    ) -> Union[np.ndarray, torch.Tensor]:
         """Calculate the normalised utility of a vector."""
         if isinstance(vec, np.ndarray):
             utilities = self.u_func_np(vec)
@@ -59,6 +67,8 @@ class UtilityFunction:
 
     def normalise_utility(self, utilities: Union[np.ndarray, torch.Tensor]) -> Union[np.ndarray, torch.Tensor]:
         """Normalise the utility function."""
+        if self.min_u is None or self.max_u is None:
+            raise ValueError("Min and max utility values must be set.")
         return (utilities - self.min_u) / (self.max_u - self.min_u)
 
     def _array_from_returns(self, returns: np.ndarray) -> np.ndarray:
