@@ -2,9 +2,9 @@ import torch
 import numpy as np
 
 from typing import Callable, Union, Optional
+from omegaconf import DictConfig, OmegaConf
 
 from mo_alphazero.utils.custom_types import Vector
-from torch.distributions import Categorical
 
 
 class UtilityFunction:
@@ -20,7 +20,7 @@ class UtilityFunction:
             max_u: Optional[float] = None,
             u_func_b_np: Optional[Callable] = None,
             u_func_b_torch: Optional[Callable] = None,
-            u_config: dict = None,
+            u_config: Optional[DictConfig] = None,
     ):
         assert u_func_np is not None or u_func_torch is not None
 
@@ -35,7 +35,7 @@ class UtilityFunction:
         self.min_u = min_u if min_u or min_vec is None else self(min_vec)
         self.max_u = max_u if max_u or max_vec is None else self(max_vec)
 
-        self.u_name = u_config['u_name'] if u_config else u_func_np.__name__
+        self.u_name = u_config.u_name if u_config else u_func_np.__name__
         self.u_config = u_config
 
     def __call__(
@@ -60,7 +60,7 @@ class UtilityFunction:
     def config(self) -> dict:
         """Return a config dictionary."""
         return {
-            **self.u_config,
+            **OmegaConf.to_container(self.u_config, resolve=True),
             "min_vec": self.min_vec.tolist(),
             "max_vec": self.max_vec.tolist(),
         }

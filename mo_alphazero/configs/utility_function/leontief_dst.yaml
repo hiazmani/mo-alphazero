@@ -1,3 +1,4 @@
+u_type: leontief
 u_name: leontief_dst
 coefficients: [ 2, 8 ]
 offset: [ 0, 50 ]

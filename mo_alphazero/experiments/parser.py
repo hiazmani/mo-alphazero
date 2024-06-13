@@ -39,7 +39,7 @@ def add_agent_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
     parser.add_argument(
         '--utility_function',
         type=str,
-        default='dp_99_01',
+        default='linear_dst',
         help='The config file for the utility function.'
     )
     parser.add_argument(

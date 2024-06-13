@@ -34,7 +34,7 @@ if __name__ == '__main__':
         'config_dir': '../configs',
         'experiment': 'hpc_synchronous',
         'logger': 'base',
-        'utility_function': 'dp_99_01',
+        'utility_function': 'leontief_dst',
         'environment': 'dst_sa',
         'buffer': 'base',
         'override_config': None,
