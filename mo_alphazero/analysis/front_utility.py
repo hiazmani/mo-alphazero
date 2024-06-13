@@ -29,7 +29,8 @@ def utility_ranking(u_func: UtilityFunction):
 
 if __name__ == '__main__':
     u_config = {
-        'u_name': 'leontief',
+        'u_type': 'leontief',
+        'u_name': 'leontief_dst',
         'coefficients': [2, 8],
         'offset': [0.0, 50.0],
         'scale': 1.0
