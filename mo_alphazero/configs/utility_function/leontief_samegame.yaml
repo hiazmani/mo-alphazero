@@ -1,0 +1,5 @@
+u_type: leontief
+u_name: leontief_samegame
+coefficients: [ 1, 1, 1 ]  # Simply maximising the minimum.
+offset: [ 0, 0, 0 ]
+scale: 1

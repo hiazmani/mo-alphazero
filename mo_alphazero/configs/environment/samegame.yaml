@@ -7,7 +7,7 @@ max_episode_steps: 50
 args:
   board_width: 15
   board_height: 15
-  num_colors: 2
+  num_colors: 3
   num_agents: 1
   team_rewards: true
   color_rewards: true

@@ -34,8 +34,8 @@ if __name__ == '__main__':
         'config_dir': '../configs',
         'experiment': 'hpc_synchronous',
         'logger': 'base',
-        'utility_function': 'linear_dst',
-        'environment': 'dst',
+        'utility_function': 'linear_samegame',
+        'environment': 'samegame',
         'buffer': 'base',
         'override_config': None,
     }
