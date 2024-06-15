@@ -1,5 +1,6 @@
 import wandb
 import time
+import random
 import datetime
 import numpy as np
 
@@ -93,7 +94,13 @@ class Logger:
         if self.use_wandb:
             if not self.initialised_train_metrics:
                 self._init_train_metrics(metrics)
-            wandb.log(metrics)
+            while True:
+                try:
+                    wandb.log(metrics)
+                    break
+                except wandb.Error as e:
+                    print(f"wandb got error {e}")
+                    time.sleep(random.randint(10, 100))
 
     def log_train(self, train_results: list[TrainResults]):
         """Log the training results."""
