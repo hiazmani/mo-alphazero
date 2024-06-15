@@ -75,7 +75,11 @@ class MOGumbelZero(Agent):
         return self._improved_policy(node)
 
     def _deterministic_action_selection(self, current_node: Node) -> Action:
-        """Select an action deterministically at non-root nodes."""
+        """Select an action deterministically at non-root nodes.
+
+        Intuitively, we select the action that results in the minimum MSE between the produced normalised visit counts
+        and the improved policy probs.
+        """
         policy = self._node_policy(current_node)
         visits = current_node.children_visits
         return np.argmax(policy - visits / (1 + np.sum(visits)))
@@ -93,10 +97,10 @@ class MOGumbelZero(Agent):
         """Perform the Gumbel top-k trick to sample from a categorical distribution."""
         gumbel_sample = self.np_generator.gumbel(loc=0.0, scale=self.gumbel_scale, size=(self.num_actions,))
         logits, _ = self.get_logits_and_value(state, accrued_reward)
-        logits = np.where(action_mask, logits, -np.inf)
         noisy_logits = logits + gumbel_sample
+        masked_noisy_logits = np.where(action_mask, noisy_logits, -np.inf)
         m = min(self.max_num_considered_actions, np.sum(action_mask))
-        top_m = np.argsort(noisy_logits)[::-1][:m]
+        top_m = np.argsort(masked_noisy_logits)[::-1][:m]
         return top_m, logits, gumbel_sample
 
     def _score_considered(
