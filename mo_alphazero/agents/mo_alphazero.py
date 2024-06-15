@@ -68,6 +68,7 @@ class MOAlphaZero(Agent):
         visits = current_node.children_visits
         q_utilities = self.calc_q_utilities(current_node)
         values = q_utilities + self.puct_coef * prior_probs * np.sqrt(np.sum(visits)) / (1 + visits)
+        values = np.where(current_node.valid_actions, values, -np.inf)
         return np.argmax(values)
 
     def search_policy(self, state: State, accrued_reward: Vector, action_mask: np.ndarray) -> PolicyOutput:
