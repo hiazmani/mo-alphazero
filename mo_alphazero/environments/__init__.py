@@ -41,15 +41,18 @@ def add_wrappers(env: gym.Env, config: DictConfig) -> gym.Env:
     if 'one_hot_observations' in config.wrappers:
         env = OneHotObservations(env)
     if config.stochasticity.use_stochastic_wrapper:
-        if config.stochasticity.stochasticity_type == 'sticky_actions':
+        env_suffix = config.stochasticity.stochasticity_type
+        if env_suffix == '-sticky_actions':
             env = StickyActionsWrapper(env, config.stochasticity.sticky_action_prob)
-        elif config.stochasticity.stochasticity_type == 'uniform_distortion':
+        elif env_suffix == 'uniform_distortion':
             env = UniformDistortionWrapper(env, config.stochasticity.probability)
         else:
             raise ValueError(f'Unknown stochasticity type: {config.stochasticity.stochasticity_type}')
+    else:
+        env_suffix = ''
     env = TimeLimit(env, max_episode_steps=config.max_episode_steps)
     env = mo_gym.MORecordEpisodeStatistics(env, gamma=config.gamma)
-    env.env_id = config.env_id
+    env.env_id = config.env_id + env_suffix
     return env
 
 

@@ -115,6 +115,7 @@ class Agent:
         u_config = self.u_func.config()
         buffer_config = OmegaConf.to_container(self.buffer_config, resolve=True)
         exp_config = {
+            'env_id': self.env.env_id,
             'num_objectives': self.num_objectives,
             'gamma': self.gamma,
             'num_episodes': self.num_episodes,
