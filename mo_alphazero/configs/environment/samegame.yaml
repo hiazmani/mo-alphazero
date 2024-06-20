@@ -12,5 +12,5 @@ args:
   team_rewards: true
   color_rewards: true
 wrappers: [ samegame ]
-sticky_actions: false
-sticky_action_probability: 0.25
+stochasticity:
+  use_stochastic_wrapper: false

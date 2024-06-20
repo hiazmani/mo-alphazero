@@ -1,0 +1,12 @@
+env_id: deep-sea-treasure-concave-v0
+framework: mo-gymnasium
+is_stochastic: true
+image_env: false
+gamma: 1.0
+max_episode_steps: 50
+args: null
+wrappers: [ one_hot_observations ]
+stochasticity:
+  use_stochastic_wrapper: true
+  stochasticity_type: uniform_distortion
+  probability: 0.25

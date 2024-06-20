@@ -6,5 +6,7 @@ gamma: 1.0
 max_episode_steps: 50
 args: null
 wrappers: [ one_hot_observations ]
-sticky_actions: true
-sticky_action_probability: 0.25
+stochasticity:
+  use_stochastic_wrapper: true
+  stochasticity_type: sticky_actions
+  probability: 0.25

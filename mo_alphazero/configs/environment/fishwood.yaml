@@ -8,5 +8,5 @@ args:
   fishproba: 1.0
   woodproba: 1.0
 wrappers: [ one_hot_observations ]
-sticky_actions: false
-sticky_action_probability: 0.25
+stochasticity:
+  use_stochastic_wrapper: false
