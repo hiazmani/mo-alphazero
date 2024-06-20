@@ -1,0 +1,22 @@
+name: scalar_mo_gz_fixed
+method: grid
+metric:
+  name: mcts/eu
+  goal: maximize
+parameters:
+  experiment:
+    seed:
+      values: [ 0, 1, 2, 3, 4 ]
+  agent:
+    dirichlet_weight:
+      values: [ 1.0 ]
+    epochs:
+      values: [ 1 ]
+    batch_size:
+      values: [ 64 ]
+    lr:
+      values: [ 5e-4 ]
+    rr_coef:
+      values: [ 0.3 ]
+    v_coef:
+      values: [ 0.5 ]

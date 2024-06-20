@@ -1,0 +1,24 @@
+name: dist_mo_gz_fixed
+method: grid
+metric:
+  name: mcts/eu
+  goal: maximize
+parameters:
+  experiment:
+    seed:
+      values: [ 0, 1, 2, 3, 4 ]
+  agent:
+    dirichlet_weight:
+      values: [ 0.5 ]
+    epochs:
+      values: [ 1 ]
+    wgan_epochs:
+      values: [ 500 ]
+    batch_size:
+      values: [ 64 ]
+    critic_lr:
+      values: [ 1e-4 ]
+    generator_lr:
+      values: [ 1e-4 ]
+    policy_lr:
+      values: [ 1e-3 ]

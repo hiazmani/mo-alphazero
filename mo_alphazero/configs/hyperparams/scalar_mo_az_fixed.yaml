@@ -1,0 +1,26 @@
+name: scalar_mo_az_fixed
+method: grid
+metric:
+  name: mcts/eu
+  goal: maximize
+parameters:
+  experiment:
+    seed:
+      values: [ 0, 1, 2, 3, 4 ]
+  agent:
+    q_transform:
+      values: [ identity ]
+    puct_coef:
+      values: [ 2.0 ]
+    dirichlet_weight:
+      values: [ 1.0 ]
+    epochs:
+      values: [ 1 ]
+    batch_size:
+      values: [ 64 ]
+    lr:
+      values: [ 1e-3 ]
+    rr_coef:
+      values: [ 0.3 ]
+    v_coef:
+      values: [ 0.5 ]
