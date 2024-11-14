@@ -1,0 +1,23 @@
+network_type: simple
+target: vector
+use_cnn: ${environment.image_env}
+activation: gelu
+normalisation: layer
+aug_state_encoder:
+  state_encoder:
+    output_dim: 64
+    cnn:
+      hidden_dims: [ 32, 32, 32 ]
+      kernel_sizes: [ 3, 3, 3 ]
+      strides: [ 1, 1, 1 ]
+      paddings: [ same, same, same ]
+    mlp:
+      hidden_dims: [ 128, 128 ]
+  reward_encoder:
+    hidden_dims: [ 128, ]
+    output_dim: 64
+  joint_encoder:
+    hidden_dims: [ 128, ]
+    output_dim: 64
+critic:
+  hidden_dims: [ 64, ]

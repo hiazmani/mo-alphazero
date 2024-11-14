@@ -1,0 +1,49 @@
+network_type: DDPM
+target: vector
+use_cnn: ${environment.image_env}
+activation: gelu
+normalisation: layer
+aug_state_encoder:
+  state_encoder:
+    output_dim: 64
+    cnn:
+      hidden_dims: [ 32, 32, 32 ]
+      kernel_sizes: [ 3, 3, 3 ]
+      strides: [ 1, 1, 1 ]
+      paddings: [ same, same, same ]
+    mlp:
+      hidden_dims: [ 128, 128 ]
+  reward_encoder:
+    hidden_dims: [ 128, ]
+    output_dim: 64
+  joint_encoder:
+    hidden_dims: [ 128, ]
+    output_dim: 64
+denoiser:
+  time:
+    positional_embedding: random  # sinusoidal/learned/random
+    embed_dim: 16
+    output_dim: 128
+  residual:
+    hidden_dims: [ 256, 256, 256 ]
+diffusion:
+  timesteps: 1000
+  sampling_timesteps: 100
+  normalize: false  # To normalise the vectors themselves. Only do this when we have a fixed range or distribution.
+  cond_drop_prob: 0.
+  cond_scale: 1.  # 6.
+  rescaled_phi: 0.7
+  clip_denoised:
+    enabled: false
+    min: -1.
+    max: 1.
+  beta_schedule: linear
+  ddim_sampling_eta: 1.
+  offset_noise_strength: 0.
+  min_snr_loss_weight: false
+  min_snr_gamma: 5
+training:
+  lr: 1e-4
+  l2_reg: 1e-6
+  epochs: 100
+  batch_size: 64
