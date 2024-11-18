@@ -1,12 +1,11 @@
 import gymnasium as gym
-import mo_gymnasium as mo_gym
 import numpy as np
 from gymnasium import spaces
 
 from typing import Optional
 
 
-class GivenMDP(gym.Env):
+class MDP(gym.Env):
     """An MDP with a given transition and reward function."""
 
     metadata = {"render_modes": None}
@@ -24,7 +23,6 @@ class GivenMDP(gym.Env):
 
         if all([terminal_states, max_step]):
             raise ValueError("Either terminal states or a maximum number of steps must be provided.")
-
 
         self.transition = transition
         self.reward = reward
@@ -66,8 +64,8 @@ class GivenMDP(gym.Env):
 
 
 class NormalMDP(gym.Env):
-    """An MDP with a given transition function and a reward function that gives a Gaussian reward for every state-action
-    pair."""
+    """An MDP with a given transition function and a reward function that samples a reward from a state-action dependent
+    normal distribution."""
 
     metadata = {"render_modes": None}
 
@@ -92,7 +90,7 @@ class NormalMDP(gym.Env):
 
         self.num_states = transition.shape[0]
         self.num_actions = transition.shape[1]
-        self.num_objectives = reward_mean.shape[1]
+        self.num_objectives = reward_mean.shape[-1]
         self.start_distribution = start_distribution
         if start_distribution is None:
             self.start_distribution = np.zeros(self.num_states)
@@ -129,6 +127,72 @@ class NormalMDP(gym.Env):
 
 
 class CategoricalMDP(gym.Env):
+    """An MDP with a given transition function and a reward function that samples a reward from a state-action dependent
+    categorical distribution."""
+
+    metadata = {"render_modes": None}
+
+    def __init__(
+            self,
+            transition: np.ndarray = None,
+            reward_distributions: np.ndarray = None,
+            reward_vectors: np.ndarray = None,
+            start_distribution: np.ndarray = None,
+            terminal_states: np.ndarray = None,
+            max_step: Optional[int] = None,
+    ):
+        if not all([transition, reward_distributions, reward_vectors]):
+            raise ValueError("Transition and reward functions must be provided.")
+
+        if all([terminal_states, max_step]):
+            raise ValueError("Either terminal states or a maximum number of steps must be provided.")
+
+        if np.sum(reward_distributions, axis=-1) != 1:
+            raise ValueError("Reward functions must be valid probability distributions.")
+
+        self.transition = transition
+        self.reward_distributions = reward_distributions
+        self.reward_vectors = reward_vectors
+
+        self.num_states = transition.shape[0]
+        self.num_actions = transition.shape[1]
+        self.num_objectives = reward_vectors.shape[-1]
+        self.num_choices = reward_vectors.shape[-2]
+        self.start_distribution = start_distribution
+        if start_distribution is None:
+            self.start_distribution = np.zeros(self.num_states)
+            self.start_distribution[0] = 1.0
+        self.terminal_states = terminal_states
+        if terminal_states is None:
+            self.terminal_states = []
+        self.max_step = max_step
+
+        self.observation_space = spaces.Discrete(self.num_states)
+        self.action_space = spaces.Discrete(self.num_actions)
+        self.reward_space = spaces.Box(low=-np.inf, high=np.inf, shape=(self.num_objectives,), dtype=np.float32)
+
+        self._state = None
+
+    def reset(self, seed=None, **kwargs):
+        super().reset(seed=seed)
+
+        self._state = np.random.choice(self.num_states, p=self.start_distribution)
+        self._timestep = 0
+
+        return self._state, {}
+
+    def step(self, action):
+        next_state = np.random.choice(self.num_states, p=self.transition[self._state, action])
+        reward_idx = np.random.choice(self.num_choices, p=self.reward_distributions[self._state, action])
+        rewards = self.reward_vectors[self._state, action, reward_idx]
+
+        self._state = next_state
+        self._timestep += 1
+
+        return self._state, rewards, self._state in self.terminal_states, self._timestep == self.max_step, {}
+
+
+class ChoiceMDP(gym.Env):
     """An MDP with d objectives and n levels. At every step, the agent chooses an objective and receives a reward of 1
     on the chosen objective and 0 on all other objectives.
 
@@ -176,17 +240,3 @@ class CategoricalMDP(gym.Env):
         self._timestep += 1
 
         return self._state, rewards, self._state == self.depth, False, {}
-
-if __name__ == "__main__":
-    num_objectives = 5
-    env = CategoricalMDP(num_objectives=num_objectives)  # [GivenMDP, NormalMDP, CategoricalMDP]
-    terminated = False
-    env.reset()
-    total_reward = np.zeros(num_objectives)
-    while True:
-        obs, r, terminated, truncated, info = env.step(env.action_space.sample())
-        total_reward += r
-        if terminated:
-            print(f"Total reward: {total_reward}")
-            total_reward = np.zeros(num_objectives)
-            env.reset()
