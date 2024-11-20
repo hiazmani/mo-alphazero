@@ -59,9 +59,10 @@ class VAE(GenModel):
             self,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None,
             num_samples: Optional[int] = None,
     ) -> torch.Tensor:
-        aug_state_emb = self.aug_state_encoder(state, accrued_reward)
+        aug_state_emb = self.aug_state_encoder(state, accrued_reward, weight=weight)
         aug_state_emb, total_samples, final_shape = self._add_sample_dim(aug_state_emb, num_samples)
         z = torch.randn(aug_state_emb.shape[0], self.latent_dim).to(state.device)
         return self.decoder(z, aug_state_emb).view(final_shape)
@@ -90,8 +91,9 @@ class VAE(GenModel):
             value: torch.Tensor,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        aug_state_emb = self.aug_state_encoder(state, accrued_reward)
+        aug_state_emb = self.aug_state_encoder(state, accrued_reward, weight=weight)
         mu, log_var = self.encoder(value, aug_state_emb)
         z = self.reparameterize(mu, log_var)
         reconstructed = self.decoder(z, aug_state_emb)
@@ -132,9 +134,14 @@ class VAETrainer(Trainer):
         reconstruction_loss = torch.tensor(0.)
         grad_norm = 0.
         for i in range(self.epochs):
-            for states, accrued_rewards, _, returns in dataloader:
+            for batch in dataloader:
+                states = batch[0].to(self.device)
+                accrued_rewards = batch[1].to(self.device)
+                returns = batch[3].to(self.device)
+                weights = None if len(batch) < 5 else batch[4].to(self.device)
+
                 self.optimizer.zero_grad()
-                reconstructed_returns, mu, log_var = self.vae(returns, states, accrued_rewards)
+                reconstructed_returns, mu, log_var = self.vae(returns, states, accrued_rewards, weight=weights)
                 kl_loss = self.calc_kl_loss(mu, log_var)
                 reconstruction_loss = nn.functional.mse_loss(reconstructed_returns, returns)
                 loss = reconstruction_loss + kl_loss

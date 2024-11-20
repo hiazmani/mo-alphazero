@@ -65,8 +65,14 @@ class WGAN(GenModel):
         else:
             raise ValueError(f"Latent space {self.latent_space} not supported.")
 
-    def forward_critic(self, vectors: torch.Tensor, state: torch.Tensor, accrued_reward: torch.Tensor) -> torch.Tensor:
-        feature_vec = self.critic_aug_state_encoder(state, accrued_reward)
+    def forward_critic(
+            self,
+            vectors: torch.Tensor,
+            state: torch.Tensor,
+            accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None
+    ) -> torch.Tensor:
+        feature_vec = self.critic_aug_state_encoder(state, accrued_reward, weight=weight)
         x = torch.cat([vectors, feature_vec], dim=-1)
         return self.critic(x)
 
@@ -74,9 +80,10 @@ class WGAN(GenModel):
             self,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None,
             num_samples: Optional[int] = None,
     ) -> torch.Tensor:
-        feature_vec = self.generator_aug_state_encoder(state, accrued_reward)
+        feature_vec = self.generator_aug_state_encoder(state, accrued_reward, weight=weight)
         feature_vec, num_samples, final_shape = self._add_sample_dim(feature_vec, num_samples)
         latent_variables = self.latent_generator((num_samples, 1)).to(state.device)
         x = torch.cat([latent_variables, feature_vec], dim=-1)
@@ -86,16 +93,18 @@ class WGAN(GenModel):
             self,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None,
             num_samples: Optional[int] = None,
     ) -> torch.Tensor:
-        return self.forward_generator(state, accrued_reward, num_samples=num_samples)
+        return self.forward_generator(state, accrued_reward, weight=weight, num_samples=num_samples)
 
     def forward(
             self,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        return self.forward_generator(state, accrued_reward)
+        return self.forward_generator(state, accrued_reward, weight=weight)
 
 
 class WGANTrainer(Trainer):
@@ -137,10 +146,11 @@ class WGANTrainer(Trainer):
             fake_returns: torch.Tensor,
             states: torch.Tensor,
             accrued_rewards: torch.Tensor,
+            weight: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         epsilon = torch.rand((real_returns.shape[0], 1)).to(self.device)
         x = epsilon * real_returns + (1 - epsilon) * fake_returns
-        x_out = self.wgan.forward_critic(x, states, accrued_rewards)
+        x_out = self.wgan.forward_critic(x, states, accrued_rewards, weight=weight)
         grads = torch.autograd.grad(
             outputs=x_out,
             inputs=x,
@@ -157,12 +167,13 @@ class WGANTrainer(Trainer):
             returns: torch.Tensor,
             states: torch.Tensor,
             accrued_rewards: torch.Tensor,
+            weight: Optional[torch.Tensor] = None,
     ) -> tuple[float, float, float]:
         """Update the critic using the WGAN update rule."""
-        samples = self.wgan.forward_generator(states, accrued_rewards)
-        critic_samples = self.wgan.forward_critic(samples, states, accrued_rewards)
-        critic_returns = self.wgan.forward_critic(returns, states, accrued_rewards)
-        gradient_penalty = self._gradient_penalty(returns, samples, states, accrued_rewards)
+        samples = self.wgan.forward_generator(states, accrued_rewards, weight=weight)
+        critic_samples = self.wgan.forward_critic(samples, states, accrued_rewards, weight=weight)
+        critic_returns = self.wgan.forward_critic(returns, states, accrued_rewards, weight=weight)
+        gradient_penalty = self._gradient_penalty(returns, samples, states, accrued_rewards, weight=weight)
         critic_loss = torch.mean(critic_samples - critic_returns + self.grad_lambda * gradient_penalty)
         self.critic_optimiser.zero_grad()
         critic_loss.backward()
@@ -173,11 +184,12 @@ class WGANTrainer(Trainer):
     def _generator_update(
             self,
             states: torch.Tensor,
-            accrued_rewards: torch.Tensor
+            accrued_rewards: torch.Tensor,
+            weight: Optional[torch.Tensor] = None,
     ) -> tuple[float, float]:
         """Update the generator using the WGAN update rule."""
-        samples = self.wgan.forward_generator(states, accrued_rewards)
-        critic_samples = self.wgan.forward_critic(samples, states, accrued_rewards)
+        samples = self.wgan.forward_generator(states, accrued_rewards, weight=weight)
+        critic_samples = self.wgan.forward_critic(samples, states, accrued_rewards, weight=weight)
         generator_loss = -torch.mean(critic_samples)
         self.generator_optimiser.zero_grad()
         generator_loss.backward()
@@ -198,16 +210,24 @@ class WGANTrainer(Trainer):
         generator_grad_norm = 0.
         for _ in range(self.epochs):
             for i in range(self.num_critic_updates):
-                states, accrued_rewards, policies, returns = next(iter(dataloader))
-                states = states.to(self.device)
-                accrued_rewards = accrued_rewards.to(self.device)
-                returns = returns.to(self.device)
-                critic_loss, gradient_penalty, critic_grad_norm = self._critic_update(returns, states, accrued_rewards)
+                batch = next(iter(dataloader))
+                states = batch[0].to(self.device)
+                accrued_rewards = batch[1].to(self.device)
+                returns = batch[3].to(self.device)
+                weights = None if len(batch) < 5 else batch[4].to(self.device)
 
-            states, accrued_rewards, policies, returns = next(iter(dataloader))
-            states = states.to(self.device)
-            accrued_rewards = accrued_rewards.to(self.device)
-            generator_loss, generator_grad_norm = self._generator_update(states, accrued_rewards)
+                critic_loss, gradient_penalty, critic_grad_norm = self._critic_update(
+                    returns,
+                    states,
+                    accrued_rewards,
+                    weight=weights,
+                )
+
+            batch = next(iter(dataloader))
+            states = batch[0].to(self.device)
+            accrued_rewards = batch[1].to(self.device)
+            weights = None if len(batch) < 5 else batch[4].to(self.device)
+            generator_loss, generator_grad_norm = self._generator_update(states, accrued_rewards, weight=weights)
 
         results = WGANTrainResults(
             critic_loss=critic_loss,

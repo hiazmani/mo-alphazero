@@ -2,6 +2,7 @@ import torch
 import torch.nn as nn
 
 from omegaconf import DictConfig
+from typing import Optional
 
 from mo_alphazero.networks.shared import mlp_block
 from mo_alphazero.networks.state_encoder import StateEncoder
@@ -37,7 +38,8 @@ class Policy(nn.Module):
             self,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None
     ) -> torch.Tensor:
-        feature_vec = self.aug_state_encoder(state, accrued_reward)
+        feature_vec = self.aug_state_encoder(state, accrued_reward, weight=weight)
         policy = self.policy_head(feature_vec)
         return policy

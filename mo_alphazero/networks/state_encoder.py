@@ -3,6 +3,7 @@ import torch.nn as nn
 import numpy as np
 
 from omegaconf import DictConfig
+from typing import Optional
 
 from mo_alphazero.networks.shared import mlp_block, conv2d_block
 
@@ -51,6 +52,18 @@ class StateEncoder(nn.Module):
         )
 
         aug_state_input_dim = encoder_config.state_encoder.output_dim + encoder_config.reward_encoder.output_dim
+
+        if config.conditioned:
+            self.weight_encoder = mlp_block(
+                input_dim=num_objectives,
+                output_dim=encoder_config.weight_encoder.output_dim,
+                hidden_dims=encoder_config.weight_encoder.hidden_dims,
+                activation=config.activation,
+                normalisation=config.normalisation,
+                output_activation=config.activation,
+            )
+            aug_state_input_dim += encoder_config.weight_encoder.output_dim
+
         self.aug_state_encoder = mlp_block(
             input_dim=aug_state_input_dim,
             output_dim=encoder_config.joint_encoder.output_dim,
@@ -64,10 +77,16 @@ class StateEncoder(nn.Module):
             self,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         """Get the augmented state embedding."""
         state_emb = self.state_encoder(state)
         acc_rew_emb = self.reward_encoder(accrued_reward)
         x = torch.cat([state_emb, acc_rew_emb], dim=-1)
+
+        if weight is not None:
+            weight_emb = self.weight_encoder(weight)
+            x = torch.cat([x, weight_emb], dim=-1)
+
         aug_state_emb = self.aug_state_encoder(x)
         return aug_state_emb

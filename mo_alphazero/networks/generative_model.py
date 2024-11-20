@@ -50,6 +50,7 @@ class GenModel(nn.Module):
             self,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
-            num_samples: int,
+            weight: Optional[torch.Tensor] = None,
+            num_samples: Optional[int] = None,
     ) -> torch.Tensor:
         raise NotImplementedError

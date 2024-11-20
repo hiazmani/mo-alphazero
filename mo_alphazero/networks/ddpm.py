@@ -470,10 +470,11 @@ class DDPM(GenModel):
             self,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None,
             num_samples: Optional[int] = None,
     ) -> torch.Tensor:
         sample_fn = self.p_sample_loop if not self.is_ddim_sampling else self.ddim_sample
-        aug_state_emb = self.aug_state_encoder(state, accrued_reward)
+        aug_state_emb = self.aug_state_encoder(state, accrued_reward, weight=weight)
         aug_state_emb, total_samples, final_shape = self._add_sample_dim(aug_state_emb, num_samples)
         samples = sample_fn(aug_state_emb, (total_samples, self.num_objectives))
         return samples.view(final_shape)
@@ -520,9 +521,10 @@ class DDPM(GenModel):
             value: torch.Tensor,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         time = torch.randint(0, self.num_timesteps, (value.shape[0],), device=value.device)
-        aug_state_emb = self.aug_state_encoder(state, accrued_reward)
+        aug_state_emb = self.aug_state_encoder(state, accrued_reward, weight=weight)
         if self.normalize:
             value = normalize_to_neg_one_to_one(value)
         return self.p_losses(value, time=time, aug_state_emb=aug_state_emb)
@@ -555,9 +557,13 @@ class DDPMTrainer(Trainer):
         loss = torch.tensor(0.)
         grad_norm = 0.
         for i in range(self.epochs):
-            for states, accrued_rewards, _, returns in dataloader:
+            for batch in dataloader:
+                states = batch[0].to(self.device)
+                accrued_rewards = batch[1].to(self.device)
+                returns = batch[3].to(self.device)
+                weights = None if len(batch) < 5 else batch[4].to(self.device)
                 self.optimizer.zero_grad()
-                loss = self.diffusion(returns, states, accrued_rewards)
+                loss = self.diffusion(returns, states, accrued_rewards, weight=weights)
                 loss.backward()
                 grad_norm = global_grad_norm(self.diffusion.parameters())
                 self.optimizer.step()

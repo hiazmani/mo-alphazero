@@ -42,8 +42,9 @@ class SimpleCritic(nn.Module):
             self,
             state: torch.Tensor,
             accrued_reward: torch.Tensor,
+            weight: Optional[torch.Tensor] = None
     ) -> torch.Tensor:
-        feature_vec = self.aug_state_encoder(state, accrued_reward)
+        feature_vec = self.aug_state_encoder(state, accrued_reward, weight=weight)
         value = self.value_head(feature_vec)
         return value
 
