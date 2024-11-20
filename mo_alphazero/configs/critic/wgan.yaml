@@ -1,6 +1,7 @@
 network_type: WGAN
 target: vector
 use_cnn: ${environment.image_env}
+conditioned: false
 activation: gelu
 normalisation: layer
 latent_space: normal
@@ -15,6 +16,9 @@ aug_state_encoder:
     mlp:
       hidden_dims: [ 128, 128 ]
   reward_encoder:
+    hidden_dims: [ 128, ]
+    output_dim: 64
+  weight_encoder:
     hidden_dims: [ 128, ]
     output_dim: 64
   joint_encoder:
