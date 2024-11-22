@@ -105,7 +105,12 @@ def generate_rewards(
         reward_distributions = rng.dirichlet(np.ones(num_choices), size=reward_shape[:-2])
         return reward_vectors, reward_distributions
     elif reward_type == 'normal':
-        print("Normal rewards are not yet supported.")
+        reward_means = rng.uniform(min_reward, max_reward, size=(num_states, num_actions, num_states, num_objectives))
+        reward_covs = rng.uniform(0, 1, size=(num_states, num_actions, num_states, num_objectives, num_objectives))
+        reward_covs = np.matmul(reward_covs, reward_covs.swapaxes(-2, -1))
+        eigenvals = np.linalg.eigvals(reward_covs)
+        assert np.all(eigenvals > 0), "Covariance matrices must be positive definite."
+        return reward_means, reward_covs
     else:
         raise ValueError(f"Unknown reward type: {reward_type}")
 
@@ -191,7 +196,7 @@ if __name__ == "__main__":
         num_actions=num_actions,
         num_objectives=num_objectives,
         transition_type="general",
-        reward_type="deterministic",
+        reward_type="normal",
         min_reward=min_reward,
         max_reward=max_reward,
         terminal_states=terminal_states,
