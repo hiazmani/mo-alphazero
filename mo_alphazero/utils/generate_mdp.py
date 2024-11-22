@@ -1,6 +1,6 @@
 import numpy as np
 
-from mo_alphazero.environments.analytical_mdps import MDP, CategoricalMDP, NormalMDP, RFMDP
+from mo_alphazero.environments.analytical_mdps import MDP, CategoricalMDP, NormalMDP
 from typing import Optional
 
 
@@ -39,9 +39,6 @@ def generate_acyclic_transition_matrix(
     if rng is None:
         rng = np.random.default_rng(seed)
 
-    if terminal_states is None:
-        terminal_states = np.array([num_states - 1])
-
     transitions = np.zeros((num_states, num_actions, num_states))
     for state in range(num_states - 1):
         probs = rng.dirichlet(np.ones(num_states - state - 1))
@@ -64,9 +61,6 @@ def generate_transition_matrix(
 ):
     if rng is None:
         rng = np.random.default_rng(seed)
-
-    if terminal_states is None:
-        terminal_states = np.array([num_states - 1])
 
     transitions = rng.dirichlet(np.ones(num_states), size=(num_states, num_actions))
     transitions = sparsify_transitions(transitions=transitions, sparsity=sparsity, rng=rng)
@@ -130,6 +124,9 @@ def generate_mdp(
 ) -> MDP | CategoricalMDP | NormalMDP:
     rng = np.random.default_rng(seed)
 
+    if terminal_states is None:
+        terminal_states = np.array([num_states - 1])
+
     if transition_type == 'general':
         transitions = generate_transition_matrix(
             num_states=num_states,
@@ -157,6 +154,7 @@ def generate_mdp(
         min_reward=min_reward,
         max_reward=max_reward,
         num_choices=num_choices,
+        terminal_states=terminal_states,
         rng=rng,
     )
     if reward_type == 'deterministic':
