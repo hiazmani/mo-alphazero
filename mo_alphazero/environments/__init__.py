@@ -51,7 +51,7 @@ def add_wrappers(env: gym.Env, config: DictConfig) -> gym.Env:
     else:
         env_suffix = ''
     env = TimeLimit(env, max_episode_steps=config.max_episode_steps)
-    env = mo_gym.MORecordEpisodeStatistics(env, gamma=config.gamma)
+    env = mo_gym.wrappers.MORecordEpisodeStatistics(env, gamma=config.gamma)
     env.env_id = config.env_id + env_suffix
     return env
 
@@ -83,4 +83,4 @@ def make_env(config: DictConfig) -> tuple[gym.Env | MOAECEnv, int]:
         env = make_mo_gymnasium_env(config)
     else:
         raise ValueError(f'Unknown framework: {config.framework}')
-    return env, env.reward_space.shape[0]
+    return env, env.rewards_shape[0]
