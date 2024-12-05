@@ -4,6 +4,7 @@ is_stochastic: false
 image_env: true
 gamma: 1.0
 max_episode_steps: 50
+ref_point: null
 args:
   board_width: 15
   board_height: 15

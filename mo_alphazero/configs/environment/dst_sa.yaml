@@ -4,6 +4,7 @@ is_stochastic: true
 image_env: false
 gamma: 1.0
 max_episode_steps: 50
+ref_point: [0.0, -50.0]
 args: null
 wrappers: [ one_hot_observations ]
 stochasticity:
