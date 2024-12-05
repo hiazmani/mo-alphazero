@@ -31,10 +31,16 @@ def add_agent_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
         help='The config file for the agent.'
     )
     parser.add_argument(
-        '--network',
+        '--policy',
+        type=str,
+        default='base',
+        help='The config file for the policy.'
+    )
+    parser.add_argument(
+        '--critic',
         type=str,
         default='scalar',
-        help='The config file for the network.'
+        help='The config file for the critic.'
     )
     parser.add_argument(
         '--utility_function',
@@ -75,6 +81,21 @@ def get_run_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description='Run an experiment.')
     parser = add_experiment_parser(parser)
     parser = add_agent_parser(parser)
+    parser = add_override_parser(parser)
+    return parser
+
+
+def get_multi_policy_parser() -> argparse.ArgumentParser:
+    """Get the parser for the multi policy run."""
+    parser = argparse.ArgumentParser(description='Train a multi-policy algorithm.')
+    parser = add_experiment_parser(parser)
+    parser = add_agent_parser(parser)
+    parser.add_argument(
+        '--multi-policy',
+        type=str,
+        default='envelope',
+        help='The config file for the multi-policy algorithm.'
+    )
     parser = add_override_parser(parser)
     return parser
 
