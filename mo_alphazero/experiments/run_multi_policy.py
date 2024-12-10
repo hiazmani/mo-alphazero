@@ -1,11 +1,11 @@
 import numpy as np
 
 from omegaconf import DictConfig, OmegaConf
-from morl_baselines.multi_policy.envelope.envelope import Envelope
 
 from mo_alphazero.environments import make_env
 from mo_alphazero.experiments.parser import get_multi_policy_parser
 from mo_alphazero.experiments.load_config import load_config
+from mo_alphazero.multi_policy.envelope import Envelope
 
 
 def generate_exp_name(config: DictConfig) -> str:
@@ -19,7 +19,10 @@ def run_experiment(config: DictConfig):
     env, _ = make_env(config.environment)
     eval_env, _ = make_env(config.environment)
     multi_policy = OmegaConf.to_container(config.multi_policy, resolve=True)
-    agent = Envelope(env, **multi_policy["init"], gamma=config.environment.gamma)
+    if config.multi_policy.algorithm == "Envelope":
+        agent = Envelope(env, **multi_policy["init"], gamma=config.environment.gamma)
+    else:
+        raise ValueError(f"Unknown algorithm: {config.multi_policy.algorithm}")
     total_timesteps = multi_policy["train"].pop("total_timesteps")
     ref_point = np.array(config.environment.ref_point)
     agent.train(total_timesteps, eval_env, ref_point, **multi_policy["train"])
