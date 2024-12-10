@@ -2,6 +2,8 @@ import numpy as np
 import gymnasium as gym
 import mo_gymnasium as mo_gym
 
+import mo_alphazero.environments.stochastic_dst
+
 from omegaconf import DictConfig
 from gymnasium.wrappers import TimeLimit
 from momaland.utils.env import MOAECEnv
@@ -11,6 +13,13 @@ from mo_alphazero.environments.one_hot_wrapper import OneHotObservations
 from mo_alphazero.environments.sticky_actions_wrapper import StickyActionsWrapper
 from mo_alphazero.environments.uniform_distortion_wrapper import UniformDistortionWrapper
 from mo_alphazero.environments.single_agent_wrapper import SingleAgentWrapper
+from gymnasium.envs.registration import register
+
+register(
+    id="deep-sea-treasure-stochastic-v0",
+    entry_point="mo_alphazero.environments.stochastic_dst.stochastic_dst:StochasticDST",
+    max_episode_steps=100,
+)
 
 
 def min_max_vec(config: DictConfig) -> tuple[np.ndarray, np.ndarray]:
