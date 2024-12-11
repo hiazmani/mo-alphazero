@@ -22,7 +22,7 @@ def run_experiment(config: DictConfig):
     multi_policy = OmegaConf.to_container(config.multi_policy, resolve=True)
     if config.multi_policy.algorithm == "Envelope":
         agent = Envelope(env, **multi_policy["init"], gamma=config.environment.gamma)
-    elif config.multi_policy.algorithm == "GPILS":
+    elif config.multi_policy.algorithm == "GPI-LS":
         agent = GPILS(env, **multi_policy["init"], gamma=config.environment.gamma)
     else:
         raise ValueError(f"Unknown algorithm: {config.multi_policy.algorithm}")
