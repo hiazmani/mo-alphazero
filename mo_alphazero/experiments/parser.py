@@ -66,7 +66,7 @@ def add_agent_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
 def add_override_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     """Add the option to override the config."""
     parser.add_argument(
-        '--override_config',
+        '--with',
         nargs="+",
         type=str,
         default=[
@@ -91,7 +91,7 @@ def get_multi_policy_parser() -> argparse.ArgumentParser:
     parser = add_experiment_parser(parser)
     parser = add_agent_parser(parser)
     parser.add_argument(
-        '--multi-policy',
+        '--multi_policy',
         type=str,
         default='envelope',
         help='The config file for the multi-policy algorithm.'
