@@ -23,7 +23,7 @@ from morl_baselines.common.model_based.probabilistic_ensemble import (
     ProbabilisticEnsemble,
 )
 from morl_baselines.common.model_based.utils import ModelEnv, visualize_eval
-from morl_baselines.common.morl_algorithm import MOAgent, MOPolicy
+from morl_baselines.common.morl_algorithm import MOPolicy
 from morl_baselines.common.networks import (
     NatureCNN,
     get_grad_norm,
@@ -36,6 +36,8 @@ from morl_baselines.common.prioritized_buffer import PrioritizedReplayBuffer
 from morl_baselines.common.utils import linearly_decaying_value, unique_tol
 from morl_baselines.common.weights import equally_spaced_weights
 from morl_baselines.multi_policy.linear_support.linear_support import LinearSupport
+
+from mo_alphazero.multi_policy.mo_agent import MOAgent
 
 
 def linear_schedule(start_e: float, end_e: float, duration: int, t: int):
