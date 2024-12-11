@@ -38,6 +38,11 @@ from morl_baselines.common.weights import equally_spaced_weights
 from morl_baselines.multi_policy.linear_support.linear_support import LinearSupport
 
 
+def linear_schedule(start_e: float, end_e: float, duration: int, t: int):
+    slope = (end_e - start_e) / duration
+    return max(slope * t + start_e, end_e)
+
+
 class QNet(nn.Module):
     """Conditioned MO Q network."""
 
@@ -91,7 +96,7 @@ class GPIPD(MOPolicy, MOAgent):
             learning_rate: float = 3e-4,
             initial_epsilon: float = 0.01,
             final_epsilon: float = 0.01,
-            epsilon_decay_steps: int = None,  # None == fixed epsilon
+            epsilon_frac: float = 0.333,
             tau: float = 1.0,
             target_net_update_freq: int = 1000,  # ignored if tau != 1.0
             buffer_size: int = int(1e6),
@@ -179,7 +184,7 @@ class GPIPD(MOPolicy, MOAgent):
         self.learning_rate = learning_rate
         self.initial_epsilon = initial_epsilon
         self.epsilon = initial_epsilon
-        self.epsilon_decay_steps = int(epsilon_decay_steps) if epsilon_decay_steps is not None else None
+        self.epsilon_frac = epsilon_frac
         self.final_epsilon = final_epsilon
         self.tau = tau
         self.target_net_update_freq = int(target_net_update_freq)
@@ -273,13 +278,15 @@ class GPIPD(MOPolicy, MOAgent):
         if self.log:
             self.setup_wandb(project_name, experiment_name, wandb_entity)
 
+        self.total_timesteps = None  # To be set in the train method.
+
     def get_config(self):
         """Return the configuration of the agent."""
         return {
             "env_id": self.env.unwrapped.spec.id,
             "learning_rate": self.learning_rate,
             "initial_epsilon": self.initial_epsilon,
-            "epsilon_decay_steps:": self.epsilon_decay_steps,
+            "epsilon_frac:": self.epsilon_frac,
             "batch_size": self.batch_size,
             "per": self.per,
             "gpi_pd": self.gpi_pd,
@@ -533,11 +540,13 @@ class GPIPD(MOPolicy, MOAgent):
             for psi_net, target_psi_net in zip(self.q_nets, self.target_q_nets):
                 polyak_update(psi_net.parameters(), target_psi_net.parameters(), self.tau)
 
-        if self.epsilon_decay_steps is not None:
-            self.epsilon = linearly_decaying_value(
-                self.initial_epsilon, self.epsilon_decay_steps, self.global_step, self.learning_starts,
-                self.final_epsilon
-            )
+        self.epsilon = linearly_decaying_value(
+            initial_value=self.initial_epsilon,
+            decay_period=self.epsilon_frac * self.total_timesteps,
+            step=self.global_step,
+            warmup_steps=self.learning_starts,
+            final_value=self.final_epsilon
+        )
 
         if self.log and self.global_step % 100 == 0:
             if self.per:
@@ -813,7 +822,7 @@ class GPIPD(MOPolicy, MOAgent):
             num_mo_evals: int = 10,
             checkpoints: bool = True,
             num_checkpoints: int = 10,
-            save_replay_buffer: bool = False,
+            save_dir: str = "weights/",
     ):
         """Train agent.
 
@@ -832,6 +841,7 @@ class GPIPD(MOPolicy, MOAgent):
             checkpoints (bool): Whether to save checkpoints.
         """
         total_timesteps = int(total_timesteps)
+        self.total_timesteps = total_timesteps
         timesteps_per_iter = int(timesteps_per_iter)
         eval_freq = int(eval_freq)
 
@@ -847,7 +857,7 @@ class GPIPD(MOPolicy, MOAgent):
                     "timesteps_per_iter": timesteps_per_iter,
                     "weight_selection_algo": weight_selection_algo,
                     "eval_freq": eval_freq,
-                    "eval_mo_freq": eval_mo_freq,
+                    "num_mo_evals": num_mo_evals,
                 }
             )
         max_iter = total_timesteps // timesteps_per_iter
@@ -928,7 +938,7 @@ class GPIPD(MOPolicy, MOAgent):
 
             if checkpoints and self.global_step >= checkpoint_steps[0]:
                 checkpoint_steps = checkpoint_steps[1:]
-                self.save(filename=f"GPI_iter_{iter}", save_replay_buffer=save_replay_buffer)
+                self.save(save_dir=save_dir, filename=f"GPI_iter_{iter}", save_replay_buffer=not checkpoint_steps)
 
         self.close_wandb()
 
