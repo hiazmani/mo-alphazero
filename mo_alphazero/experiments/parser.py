@@ -66,7 +66,7 @@ def add_agent_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
 def add_override_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     """Add the option to override the config."""
     parser.add_argument(
-        '--with',
+        '--override_config',
         nargs="+",
         type=str,
         default=[
