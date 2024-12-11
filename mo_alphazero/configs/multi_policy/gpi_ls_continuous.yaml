@@ -1,0 +1,35 @@
+algorithm: GPI-LS-Continuous-Action
+init:
+  learning_rate: 3e-4
+  initial_epsilon: 1.0
+  final_epsilon: 0.05
+  epsilon_frac: 0.333
+  tau: 0.005
+  gradient_updates: 20
+  buffer_size: 1e6
+  net_arch: [ 256, 256 ]
+  num_q_nets: 2
+  delay_policy_update: 2
+  olicy_noise: 0.2
+  noise_clip: 0.5
+  batch_size: 128
+  learning_starts: 100
+  use_gpi: true
+  per: false
+  project_name: Multi-Policy-checkpoints
+  experiment_name: GPI-LS-continuous
+  wandb_entity: null
+  log: true
+  seed: 1
+  device: auto
+train:
+  total_timesteps: 2e+5
+  num_eval_weights_for_front: 100
+  num_eval_episodes_for_front: 16
+  num_eval_weights_for_eval: 50
+  timesteps_per_iter: 1000
+  weight_selection_algo: gpi-ls
+  eval_freq: 1000
+  num_mo_evals: 10
+  checkpoints: true
+  num_checkpoints: 10

@@ -19,12 +19,12 @@ init:
   initial_homotopy_lambda: 0.0
   final_homotopy_lambda: 1.0
   homotopy_decay_steps: null
-  project_name: "Multi-Policy-checkpoints"
-  experiment_name: "Envelope"
+  project_name: Multi-Policy-checkpoints
+  experiment_name: Envelope
   wandb_entity: null
   log: true
   seed: 1
-  device: "auto"
+  device: auto
 train:
   total_timesteps: 4e+4
   num_evals: 20
@@ -33,4 +33,4 @@ train:
   num_eval_weights_for_eval: 50
   checkpoints: true
   num_checkpoints: 10
-  checkpoint_dir: "checkpoints"
+  checkpoint_dir: checkpoints
