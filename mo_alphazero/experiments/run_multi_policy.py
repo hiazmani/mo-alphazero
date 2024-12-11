@@ -6,6 +6,7 @@ from mo_alphazero.environments import make_env
 from mo_alphazero.experiments.parser import get_multi_policy_parser
 from mo_alphazero.experiments.load_config import load_config
 from mo_alphazero.multi_policy.envelope import Envelope
+from mo_alphazero.multi_policy.gpi_ls import GPILS
 
 
 def generate_exp_name(config: DictConfig) -> str:
@@ -21,6 +22,8 @@ def run_experiment(config: DictConfig):
     multi_policy = OmegaConf.to_container(config.multi_policy, resolve=True)
     if config.multi_policy.algorithm == "Envelope":
         agent = Envelope(env, **multi_policy["init"], gamma=config.environment.gamma)
+    elif config.multi_policy.algorithm == "GPILS":
+        agent = GPILS(env, **multi_policy["init"], gamma=config.environment.gamma)
     else:
         raise ValueError(f"Unknown algorithm: {config.multi_policy.algorithm}")
     total_timesteps = multi_policy["train"].pop("total_timesteps")

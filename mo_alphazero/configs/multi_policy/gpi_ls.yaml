@@ -32,5 +32,6 @@ train:
   timesteps_per_iter: 1000
   weight_selection_algo: "gpi-ls"
   eval_freq: 1000
-  eval_mo_freq: 1000
+  num_mo_evals: 10
   checkpoints: true
+  num_checkpoints: 10
