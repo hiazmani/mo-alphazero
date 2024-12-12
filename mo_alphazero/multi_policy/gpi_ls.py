@@ -870,8 +870,8 @@ class GPIPD(MOPolicy, MOAgent):
         weight_history = []
 
         eval_weights = equally_spaced_weights(self.reward_dim, n=num_eval_weights_for_front)
-        eval_steps = np.linspace(1, total_timesteps, num=num_mo_evals, dtype=int)
-        checkpoint_steps = np.linspace(1, total_timesteps, num=num_checkpoints, dtype=int)
+        eval_steps = list(np.linspace(1, total_timesteps, num=num_mo_evals, dtype=int))
+        checkpoint_steps = list(np.linspace(1, total_timesteps, num=num_checkpoints, dtype=int))
 
         for iter in range(1, max_iter + 1):
             if weight_selection_algo == "ols" or weight_selection_algo == "gpi-ls":
