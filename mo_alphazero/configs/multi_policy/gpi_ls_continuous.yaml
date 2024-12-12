@@ -7,7 +7,7 @@ init:
   net_arch: [ 256, 256 ]
   num_q_nets: 2
   delay_policy_update: 2
-  olicy_noise: 0.2
+  policy_noise: 0.2
   noise_clip: 0.5
   batch_size: 128
   learning_starts: 100
