@@ -6,6 +6,6 @@ gamma: 0.99
 max_episode_steps: 40
 ref_point: [ -1.0, -1.0, -40.0 ]
 args: null
-wrappers: [ ]
+wrappers: [ flatten_observations ]
 stochasticity:
   use_stochastic_wrapper: false

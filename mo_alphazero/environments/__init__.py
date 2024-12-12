@@ -5,7 +5,8 @@ import mo_gymnasium as mo_gym
 import mo_alphazero.environments.stochastic_dst
 
 from omegaconf import DictConfig
-from gymnasium.wrappers import TimeLimit
+from gymnasium.wrappers import TimeLimit, FlattenObservation
+from gymnasium.envs.registration import register
 from momaland.utils.env import MOAECEnv
 
 from mo_alphazero.environments.samegame_wrapper import SamegameWrapper
@@ -13,7 +14,6 @@ from mo_alphazero.environments.one_hot_wrapper import OneHotObservations
 from mo_alphazero.environments.sticky_actions_wrapper import StickyActionsWrapper
 from mo_alphazero.environments.uniform_distortion_wrapper import UniformDistortionWrapper
 from mo_alphazero.environments.single_agent_wrapper import SingleAgentWrapper
-from gymnasium.envs.registration import register
 
 register(
     id="deep-sea-treasure-stochastic-v0",
@@ -49,6 +49,8 @@ def add_wrappers(env: gym.Env, config: DictConfig) -> gym.Env:
         env = SamegameWrapper(env)
     if 'one_hot_observations' in config.wrappers:
         env = OneHotObservations(env)
+    elif 'flatten_observations' in config.wrappers:
+        env = FlattenObservation(env)
     if config.stochasticity.use_stochastic_wrapper:
         env_suffix = config.stochasticity.stochasticity_type
         if env_suffix == '-sticky_actions':
@@ -73,7 +75,7 @@ def make_mo_gymnasium_env(config: DictConfig) -> gym.Env:
     return env
 
 
-def make_momaland_env(config: DictConfig) -> MOAECEnv:
+def make_momaland_env(config: DictConfig) -> gym.Env:
     if config.env_id == 'mosame_game_v0':
         from momaland.envs.samegame import mosame_game_v0 as _env
     else:
@@ -85,7 +87,7 @@ def make_momaland_env(config: DictConfig) -> MOAECEnv:
     return env
 
 
-def make_env(config: DictConfig) -> tuple[gym.Env | MOAECEnv, int]:
+def make_env(config: DictConfig) -> tuple[gym.Env, int]:
     if config.framework == 'momaland':
         env = make_momaland_env(config)
     elif config.framework == 'mo-gymnasium':
