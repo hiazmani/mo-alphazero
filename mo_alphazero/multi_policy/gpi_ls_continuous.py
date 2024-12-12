@@ -624,6 +624,11 @@ class GPIPDContinuousAction(MOAgent, MOPolicy):
             eval_mo_freq (int): Number of timesteps between multi-objective evaluations.
             checkpoints (bool): Whether to save checkpoints.
         """
+        total_timesteps = int(total_timesteps)
+        self.total_timesteps = total_timesteps
+        timesteps_per_iter = int(timesteps_per_iter)
+        eval_freq = int(eval_freq)
+
         if self.log:
             self.register_additional_config(
                 {
