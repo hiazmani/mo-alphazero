@@ -6,7 +6,7 @@ gamma: 0.99
 max_episode_steps: 100
 ref_point: [ -10000, -10000 ]
 args:
-  normalized_actions: true
+  normalized_action: true
 wrappers: [ ]
 stochasticity:
   use_stochastic_wrapper: false
