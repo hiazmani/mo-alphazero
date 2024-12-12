@@ -6,7 +6,12 @@ from typing import Optional
 from distutils.util import strtobool
 from gymnasium import spaces
 from mo_gymnasium.wrappers.vector import MOSyncVectorEnv
+from morl_baselines.common.morl_algorithm import MOPolicy as MBMOPolicy
 from morl_baselines.common.morl_algorithm import MOAgent as MBMOAgent
+
+
+class MOPolicy(MBMOPolicy):
+    pass
 
 
 class MOAgent(MBMOAgent):

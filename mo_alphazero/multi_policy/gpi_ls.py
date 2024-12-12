@@ -23,7 +23,6 @@ from morl_baselines.common.model_based.probabilistic_ensemble import (
     ProbabilisticEnsemble,
 )
 from morl_baselines.common.model_based.utils import ModelEnv, visualize_eval
-from morl_baselines.common.morl_algorithm import MOPolicy
 from morl_baselines.common.networks import (
     NatureCNN,
     get_grad_norm,
@@ -37,7 +36,7 @@ from morl_baselines.common.utils import linearly_decaying_value, unique_tol
 from morl_baselines.common.weights import equally_spaced_weights
 from morl_baselines.multi_policy.linear_support.linear_support import LinearSupport
 
-from mo_alphazero.multi_policy.mo_agent import MOAgent
+from mo_alphazero.multi_policy.morl_algorithm import MOAgent, MOPolicy
 
 
 def linear_schedule(start_e: float, end_e: float, duration: int, t: int):
@@ -726,6 +725,7 @@ class GPIPD(MOPolicy, MOAgent):
             eval_env: Optional[gym.Env] = None,
             eval_freq: int = 1000,
             reset_learning_starts: bool = False,
+            verbose: bool = False,
     ):
         """Train the agent for one iteration.
 
@@ -797,7 +797,7 @@ class GPIPD(MOPolicy, MOAgent):
                 self.num_episodes += 1
 
                 if self.log and "episode" in info.keys():
-                    log_episode_info(info["episode"], np.dot, weight, self.global_step)
+                    log_episode_info(info["episode"], np.dot, weight, self.global_step, verbose=verbose)
                     wandb.log(
                         {"metrics/policy_index": np.array(self.police_indices), "global_step": self.global_step},
                     )
@@ -825,6 +825,7 @@ class GPIPD(MOPolicy, MOAgent):
             checkpoints: bool = True,
             num_checkpoints: int = 10,
             save_dir: str = "weights/",
+            verbose: bool = False,
     ):
         """Train agent.
 
@@ -890,7 +891,6 @@ class GPIPD(MOPolicy, MOAgent):
             else:
                 raise ValueError(f"Unknown algorithm {weight_selection_algo}.")
 
-            print("Next weight vector:", w)
             weight_history.append(w)
             if weight_selection_algo == "gpi-ls":
                 M = linear_support.get_weight_support() + linear_support.get_corner_weights(top_k=4) + [w]
@@ -908,6 +908,7 @@ class GPIPD(MOPolicy, MOAgent):
                 eval_freq=eval_freq,
                 reset_num_timesteps=False,
                 reset_learning_starts=False,
+                verbose=verbose,
             )
 
             if weight_selection_algo == "ols":

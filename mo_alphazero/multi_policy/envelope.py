@@ -17,7 +17,6 @@ from morl_baselines.common.evaluation import (
     log_all_multi_policy_metrics,
     log_episode_info,
 )
-from morl_baselines.common.morl_algorithm import MOPolicy
 from morl_baselines.common.networks import (
     NatureCNN,
     get_grad_norm,
@@ -29,7 +28,7 @@ from morl_baselines.common.prioritized_buffer import PrioritizedReplayBuffer
 from morl_baselines.common.utils import linearly_decaying_value
 from morl_baselines.common.weights import equally_spaced_weights, random_weights
 
-from mo_alphazero.multi_policy.mo_agent import MOAgent
+from mo_alphazero.multi_policy.morl_algorithm import MOAgent, MOPolicy
 
 
 class QNet(nn.Module):

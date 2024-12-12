@@ -23,12 +23,13 @@ from morl_baselines.common.model_based.probabilistic_ensemble import (
     ProbabilisticEnsemble,
 )
 from morl_baselines.common.model_based.utils import ModelEnv, visualize_eval
-from morl_baselines.common.morl_algorithm import MOAgent, MOPolicy
 from morl_baselines.common.networks import layer_init, mlp, polyak_update
 from morl_baselines.common.prioritized_buffer import PrioritizedReplayBuffer
 from morl_baselines.common.utils import unique_tol
 from morl_baselines.common.weights import equally_spaced_weights
 from morl_baselines.multi_policy.linear_support.linear_support import LinearSupport
+
+from mo_alphazero.multi_policy.morl_algorithm import MOAgent, MOPolicy
 
 
 class Policy(nn.Module):
@@ -505,6 +506,7 @@ class GPIPDContinuousAction(MOAgent, MOPolicy):
             eval_env=None,
             eval_freq: int = 1000,
             reset_num_timesteps: bool = False,
+            verbose: bool = False,
     ):
         """Train the agent.
 
@@ -580,7 +582,7 @@ class GPIPDContinuousAction(MOAgent, MOPolicy):
                 self.num_episodes += 1
 
                 if self.log and "episode" in info.keys():
-                    log_episode_info(info["episode"], np.dot, weight, self.global_step)
+                    log_episode_info(info["episode"], np.dot, weight, self.global_step, verbose=verbose)
 
                 if change_weight_every_episode:
                     weight = random.choice(weight_support)
@@ -604,6 +606,7 @@ class GPIPDContinuousAction(MOAgent, MOPolicy):
             checkpoints: bool = True,
             num_checkpoints: int = 10,
             save_dir: str = "weights/",
+            verbose: bool = False,
     ):
         """Train the agent.
 
@@ -677,6 +680,7 @@ class GPIPDContinuousAction(MOAgent, MOPolicy):
                 change_weight_every_episode=weight_selection_algo == "gpi-ls",
                 eval_env=eval_env,
                 eval_freq=eval_freq,
+                verbose=verbose,
             )
 
             if weight_selection_algo == "ols":
