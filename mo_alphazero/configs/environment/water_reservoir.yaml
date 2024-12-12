@@ -5,7 +5,8 @@ image_env: false
 gamma: 0.99
 max_episode_steps: 100
 ref_point: [ -10000, -10000 ]
-args: null
+args:
+  normalized_actions: true
 wrappers: [ ]
 stochasticity:
   use_stochastic_wrapper: false
