@@ -168,24 +168,24 @@ class GPIPDContinuousAction(MOAgent, MOPolicy):
         self.use_gpi = use_gpi
         self.policy_noise = policy_noise
         self.noise_clip = noise_clip
-        self.buffer_size = buffer_size
-        self.num_q_nets = num_q_nets
-        self.delay_policy_update = delay_policy_update
+        self.buffer_size = int(buffer_size)
+        self.num_q_nets = int(num_q_nets)
+        self.delay_policy_update = int(delay_policy_update)
         self.net_arch = net_arch
         self.dynamics_net_arch = dynamics_net_arch
-        self.learning_starts = learning_starts
-        self.batch_size = batch_size
-        self.gradient_updates = gradient_updates
+        self.learning_starts = int(learning_starts)
+        self.batch_size = int(batch_size)
+        self.gradient_updates = int(gradient_updates)
         self.per = per
         self.min_priority = min_priority
         self.alpha = alpha
         if self.per:
             self.replay_buffer = PrioritizedReplayBuffer(
-                self.observation_shape, self.action_dim, rew_dim=self.reward_dim, max_size=buffer_size
+                self.observation_shape, self.action_dim, rew_dim=self.reward_dim, max_size=self.buffer_size
             )
         else:
             self.replay_buffer = ReplayBuffer(
-                self.observation_shape, self.action_dim, rew_dim=self.reward_dim, max_size=buffer_size
+                self.observation_shape, self.action_dim, rew_dim=self.reward_dim, max_size=self.buffer_size
             )
 
         self.q_nets = [
