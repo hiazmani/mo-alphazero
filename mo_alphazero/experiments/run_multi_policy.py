@@ -29,9 +29,11 @@ def run_experiment(config: DictConfig):
         agent = GPILSContinuousAction(env, **multi_policy["init"], gamma=config.environment.gamma)
     else:
         raise ValueError(f"Unknown algorithm: {config.multi_policy.algorithm}")
+
     total_timesteps = multi_policy["train"].pop("total_timesteps")
     ref_point = np.array(config.environment.ref_point)
-    agent.train(total_timesteps, eval_env, ref_point, **multi_policy["train"])
+    save_dir = f'weights/{config.environment.env_id}'
+    agent.train(total_timesteps, eval_env, ref_point, save_dir=save_dir, **multi_policy["train"])
 
 
 if __name__ == '__main__':

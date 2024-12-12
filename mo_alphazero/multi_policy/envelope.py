@@ -489,7 +489,7 @@ class Envelope(MOPolicy, MOAgent):
             reset_learning_starts: bool = False,
             checkpoints: bool = True,
             num_checkpoints: int = 10,
-            checkpoint_dir: str = "checkpoints",
+            save_dir: str = "weights/",
             verbose: bool = False,
     ):
         """Train the agent.
@@ -598,6 +598,6 @@ class Envelope(MOPolicy, MOAgent):
                 print(f'Saving checkpoint {curr_checkpoint}/{num_checkpoints} at step {self.global_step}')
                 self.save(
                     save_replay_buffer=False,
-                    save_dir=checkpoint_dir,
+                    save_dir=save_dir,
                     filename=f"{self.experiment_name}_{self.global_step}"
                 )
