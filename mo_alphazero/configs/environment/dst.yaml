@@ -1,4 +1,4 @@
-env_id: deep-sea-treasure-concave-v0
+env_id: deep-sea-treasure-v0
 framework: mo-gymnasium
 is_stochastic: false
 image_env: false
