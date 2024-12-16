@@ -1,4 +1,4 @@
-# Distributional Search with Complex Objective - DISCO
+# DISCO - Distributional Search with Complex Objective
 This repo contains all the code necessary to reproduce the results for the paper _Model-Based Reinforcement Learning 
 in Multi-Objective Environments with a Distributional Critic_. This paper introduced **DISCO**, a model-based reinforcement learning agent that can handle multi-objective Markov Decision Processes (MOMDPs). The agent uses a distributional critic to estimate the value of states and actions in the MOMDP. The agent is based on the AlphaZero algorithm and is able to learn a policy that can handle multiple objectives simultaneously.
 
