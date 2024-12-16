@@ -1,0 +1,18 @@
+network_type: extended_network
+target: scalar
+activation: gelu
+use_cnn: ${environment.image_env}
+state_encoder:
+  hidden_dims: [ 32, 32, 32 ]
+  kernel_sizes: [ 3, 3, 3 ]
+  strides: [ 1, 1, 1 ]
+  paddings: [ same, same, same ]
+  normalisation: null
+  output_dim: 64
+aug_state_encoder:
+  hidden_dims: [ 128, 128 ]
+  output_dim: 64
+  normalisation: null
+policy_hidden_dims: [ 64, 32 ]
+value_hidden_dims: ${.policy_hidden_dims}
+rr_hidden_dims: ${.policy_hidden_dims}

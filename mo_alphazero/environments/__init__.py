@@ -2,11 +2,8 @@ import numpy as np
 import gymnasium as gym
 import mo_gymnasium as mo_gym
 
-import mo_alphazero.environments.stochastic_dst
-
 from omegaconf import DictConfig
-from gymnasium.wrappers import TimeLimit, FlattenObservation
-from gymnasium.envs.registration import register
+from gymnasium.wrappers import TimeLimit
 from momaland.utils.env import MOAECEnv
 
 from mo_alphazero.environments.samegame_wrapper import SamegameWrapper
@@ -14,12 +11,6 @@ from mo_alphazero.environments.one_hot_wrapper import OneHotObservations
 from mo_alphazero.environments.sticky_actions_wrapper import StickyActionsWrapper
 from mo_alphazero.environments.uniform_distortion_wrapper import UniformDistortionWrapper
 from mo_alphazero.environments.single_agent_wrapper import SingleAgentWrapper
-
-register(
-    id="deep-sea-treasure-stochastic-v0",
-    entry_point="mo_alphazero.environments.stochastic_dst.stochastic_dst:StochasticDST",
-    max_episode_steps=100,
-)
 
 
 def min_max_vec(config: DictConfig) -> tuple[np.ndarray, np.ndarray]:
@@ -49,8 +40,6 @@ def add_wrappers(env: gym.Env, config: DictConfig) -> gym.Env:
         env = SamegameWrapper(env)
     if 'one_hot_observations' in config.wrappers:
         env = OneHotObservations(env)
-    elif 'flatten_observations' in config.wrappers:
-        env = FlattenObservation(env)
     if config.stochasticity.use_stochastic_wrapper:
         env_suffix = config.stochasticity.stochasticity_type
         if env_suffix == '-sticky_actions':
@@ -62,7 +51,7 @@ def add_wrappers(env: gym.Env, config: DictConfig) -> gym.Env:
     else:
         env_suffix = ''
     env = TimeLimit(env, max_episode_steps=config.max_episode_steps)
-    env = mo_gym.wrappers.MORecordEpisodeStatistics(env, gamma=config.gamma)
+    env = mo_gym.MORecordEpisodeStatistics(env, gamma=config.gamma)
     env.env_id = config.env_id + env_suffix
     return env
 
@@ -75,7 +64,7 @@ def make_mo_gymnasium_env(config: DictConfig) -> gym.Env:
     return env
 
 
-def make_momaland_env(config: DictConfig) -> gym.Env:
+def make_momaland_env(config: DictConfig) -> MOAECEnv:
     if config.env_id == 'mosame_game_v0':
         from momaland.envs.samegame import mosame_game_v0 as _env
     else:
@@ -87,11 +76,11 @@ def make_momaland_env(config: DictConfig) -> gym.Env:
     return env
 
 
-def make_env(config: DictConfig) -> tuple[gym.Env, int]:
+def make_env(config: DictConfig) -> tuple[gym.Env | MOAECEnv, int]:
     if config.framework == 'momaland':
         env = make_momaland_env(config)
     elif config.framework == 'mo-gymnasium':
         env = make_mo_gymnasium_env(config)
     else:
         raise ValueError(f'Unknown framework: {config.framework}')
-    return env, env.rewards_shape[0]
+    return env, env.reward_space.shape[0]

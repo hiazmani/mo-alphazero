@@ -14,12 +14,6 @@ def load_activation(activation: str) -> Callable:
         return nn.GELU
     elif activation == 'tanh':
         return nn.Tanh
-    elif activation == 'sigmoid':
-        return nn.Sigmoid
-    elif activation == 'leaky_relu':
-        return nn.LeakyReLU
-    elif activation == 'elu':
-        return nn.ELU
     elif activation == 'identity':
         return nn.Identity
     else:
@@ -39,7 +33,6 @@ def mlp_block(
         activation: str = 'relu',
         final_layer_std: Optional[float] = None,
         normalisation: Optional[str] = None,
-        output_activation: Optional[str] = None,
 ) -> nn.Sequential:
     """Create a block of fully connected layers with specified activations."""
     layers = []
@@ -54,19 +47,15 @@ def mlp_block(
         layers.append(activation_fn())
 
     layers.append(nn.Linear(dims[-1], output_dim))
-
     if final_layer_std is not None:
         layer_init(layers[-1], std=final_layer_std)
-
-    if output_activation is not None:
-        output_activation_fn = load_activation(output_activation)
-        layers.append(output_activation_fn())
 
     return nn.Sequential(*layers)
 
 
 def conv2d_block(
         input_dim: int,
+        output_dim: int,
         height: int,
         width: int,
         hidden_dims: Sequence[int],
@@ -75,8 +64,6 @@ def conv2d_block(
         paddings: Sequence[int],
         activation: str = 'relu',
         normalisation: Optional[str] = None,
-        output_dim: Optional[int] = None,
-        output_activation: Optional[str] = None,
 ) -> nn.Sequential:
     """Create a block of 2D convolutional layers with specified activations."""
     layers = []
@@ -91,15 +78,7 @@ def conv2d_block(
             layers.append(nn.LayerNorm(d_out))
         layers.append(activation_fn())
 
-    if output_dim is not None:
-        layers.append(View())  # Consider the output of the convolutional layers as a feature vector.
-        flat_dim = hidden_dims[-1] * height * width
-        layers.append(nn.Linear(flat_dim, output_dim))  # Apply a final linear layer to get the output dimension.
-    else:
-        layers = layers[:-1]  # Remove the last activation function.
-
-    if output_activation is not None:
-        output_activation_fn = load_activation(output_activation)
-        layers.append(output_activation_fn())
-
+    layers.append(View())  # Consider the output of the convolutional layers as a feature vector.
+    flat_dim = hidden_dims[-1] * height * width
+    layers.append(nn.Linear(flat_dim, output_dim))  # Apply a final linear layer to get the output dimension.
     return nn.Sequential(*layers)

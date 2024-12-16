@@ -2,21 +2,10 @@ import random
 import torch
 import numpy as np
 
-from typing import Sequence, Iterator
+from typing import Sequence
 
 from mo_alphazero.utils.custom_types import Vector, RolloutResults
 from mo_alphazero.utility.utility_function import UtilityFunction
-
-
-def global_grad_norm(params: Iterator[torch.nn.parameter.Parameter]) -> float:
-    """Calculate the global gradient norm."""
-    total_norm = 0.0
-    for p in params:
-        if p.grad is not None:
-            param_norm = p.grad.data.norm(2)
-            total_norm += param_norm.item() ** 2
-    total_norm = total_norm ** 0.5
-    return total_norm
 
 
 def softmax(x: np.ndarray) -> np.ndarray:

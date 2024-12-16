@@ -6,13 +6,11 @@ ARG_DIR_DICT = {
     'agent': 'agent',
     'utility_function': 'utility_function',
     'environment': 'environment',
-    'policy': 'policy',
-    'critic': 'critic',
+    'network': 'network',
     'buffer': 'buffer',
     'logger': 'logger',
     'transfer': 'transfer',
     'transfer_utility_function': 'utility_function',
-    'multi_policy': 'multi_policy',
     'hyperparams': 'hyperparams',
 }
 
@@ -53,5 +51,5 @@ def load_config(args: argparse.Namespace | tuple) -> DictConfig:
         config.agent = OmegaConf.merge(base_search_config, base_net_config, config.agent.agent)
 
     config = override_config(config, args)
-    config.agent_type = config.critic.target + '_' + config.agent.pop('search_policy')
+    config.agent_type = config.network.target + '_' + config.agent.pop('search_policy')
     return config

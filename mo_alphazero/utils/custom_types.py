@@ -71,35 +71,6 @@ class DistTrainResults(ScalarTrainResults):
 
 
 @dataclass
-class SimpleCriticTrainResults:
-    loss: float
-    grad_norm: float
-
-
-@dataclass
-class WGANTrainResults:
-    critic_loss: float
-    generator_loss: float
-    gradient_penalty: float
-    generator_grad_norm: float
-    critic_grad_norm: float
-
-
-@dataclass
-class DDPMTrainResults:
-    loss: float
-    grad_norm: float
-
-
-@dataclass
-class VAETrainResults:
-    loss: float
-    kl_loss: float
-    reconstruction_loss: float
-    grad_norm: float
-
-
-@dataclass
 class PolicyOutput:
     action: Action
     policy: Policy
@@ -127,3 +98,4 @@ class WorkerInput:
 TrainResults: TypeAlias = Union[VecTrainResults, DistTrainResults]
 Episode: TypeAlias = list[Transition]
 PolicyFunc: TypeAlias = Callable[[State, Vector, np.ndarray], PolicyOutput]
+ModelOutput: TypeAlias = tuple[torch.Tensor, Optional[torch.Tensor], Optional[torch.Tensor]]
