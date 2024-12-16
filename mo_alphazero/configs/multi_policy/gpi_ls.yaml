@@ -27,7 +27,7 @@ train:
   num_eval_weights_for_front: 100
   num_eval_episodes_for_front: 16
   num_eval_weights_for_eval: 50
-  timesteps_per_iter: 1000
+  timesteps_per_iter: 1e4
   weight_selection_algo: gpi-ls
   eval_freq: 1000
   num_mo_evals: 10
