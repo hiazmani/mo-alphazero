@@ -3,6 +3,7 @@
 #SBATCH --job-name=multi_policy
 #SBATCH --time=120:00:00
 #SBATCH --ntasks=1
+#SBATCH --cpus-per-task=4
 #SBATCH --mem=8gb
 #SBATCH --partition=skylake,skylake_mpi
 #SBATCH --mail-user=willem.ropke@vub.be
