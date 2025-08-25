@@ -1,0 +1,5 @@
+u_type: leontief
+u_name: leontief_item_gathering
+coefficients: [1, 1, 1]  # Maximising the minimum.
+offset: [0, 0, 0]
+scale: 1

@@ -1,0 +1,19 @@
+env_id: mo_item_gathering_v0
+framework: momaland
+is_stochastic: true
+image_env: true
+gamma: 0.99
+max_episode_steps: 100
+args:
+  rows: 8
+  columns: 8
+  item_distribution: [3, 3, 2] # Number of items of each color
+  num_agents: 1
+  seed: 42
+  num_objectives: 3 # Number of different item colors
+  pickup_probabilities: [0.95, 0.8, 0.2] # Probability of picking up items of each color
+
+wrappers: [ item_gathering ]
+
+stochasticity:
+  use_stochastic_wrapper: false

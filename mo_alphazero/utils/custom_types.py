@@ -44,6 +44,8 @@ class RolloutResults:
     num_samples: float
     eu: float
     neu: float
+    std_u: float  # Standard deviation of the utility
+    vector: np.ndarray # The mean vector return
 
 
 @dataclass(kw_only=True)

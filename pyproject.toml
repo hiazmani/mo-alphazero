@@ -1,0 +1,83 @@
+[build-system]
+requires = ["setuptools >= 76.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mo_alphazero"
+description = "Multi-Objective Inference for Large Language Models."
+readme = "README.md"
+requires-python = ">= 3.11"
+authors = [
+  {name="Hicham Azmani", email="hicham.azmani@vub.be"}
+]
+license = { text="MIT License" }
+keywords = [ "Inference", "Large Language Models" ]
+classifiers = [
+    "Development Status :: 4 - Beta",  # change to `5 - Production/Stable` when ready
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    'Intended Audience :: Science/Research',
+    'Topic :: Scientific/Engineering :: Artificial Intelligence',
+]
+dynamic = ["version", "dependencies", "optional-dependencies"]
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["mo_alphazero", "mo-alphazero.*"]
+
+# ----------------------------- #
+# -- Linters and other tools -- #
+# ----------------------------- #
+[tool.black]
+safe = true
+line-length = 127
+target-version = ['py311']
+include = '\.pyi?$'
+
+[tool.isort]
+atomic = true
+profile = "black"
+src_paths = ["mo_alphazero", "tests"]
+extra_standard_library = ["typing_extensions"]
+indent = 4
+lines_after_imports = 2
+multi_line_output = 3
+
+[tool.pyright]
+include = ["mo_alphazero/**", "tests/**"]
+exclude = ["**/node_modules", "**/__pycache__"]
+strict = []
+
+typeCheckingMode = "basic"
+pythonVersion = "3.11"
+pythonPlatform = "All"
+#typeshedPath = "typeshed"
+enableTypeIgnoreComments = true
+
+# This is required as the CI pre-commit does not download the module (i.e. numpy, pygame)
+#   Therefore, we have to ignore missing imports
+reportMissingImports = "none"
+# Some modules are missing type stubs, which is an issue when running pyright locally
+reportMissingTypeStubs = false
+# For warning and error, will raise an error when
+reportInvalidTypeVarUse = "none"
+reportGeneralTypeIssues = "none"  # -> commented out raises 489
+reportOptionalSubscript = "none"
+reportUnusedExcept = "none"
+reportUntypedFunctionDecorator = "none"  # -> pytest.mark.parameterize issues
+reportOptionalMemberAccess = "none" # -> commented out raises warnings
+reportPrivateImportUsage = "warning" # -> this raises warnings because we use not exported modules from gym (wrappers)
+reportPrivateUsage = "warning"
+reportUnboundVariable = "warning"
+
+[tool.pytest.ini_options]
+filterwarnings = ['ignore:.*The environment .* is out of date.*']
+norecursedirs = [
+    "mo_alphazero",
+]

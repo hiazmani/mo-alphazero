@@ -1,9 +1,10 @@
 gymnasium==0.29.1
 matplotlib==3.8.2
--e git+ssh://git@github.com/wilrop/mo_gym_planning.git@4fe08d8ee1116a97d24afedd6a723f001af6104a#egg=mo_gymnasium
+mo_gymnasium
 numpy==1.26.2
 omegaconf==2.3.0
 pandas==2.1.3
 scipy==1.11.4
 torch==2.1.1
 wandb==0.16.1
+momaland

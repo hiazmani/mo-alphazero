@@ -173,3 +173,5 @@ wandb/
 checkpoints/
 replay_buffers/
 sweeps/
+outputs/
+logs/

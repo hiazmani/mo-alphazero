@@ -1,0 +1,17 @@
+# Main config for the ESR experiment on Item Gathering: DISCO
+
+defaults:
+  - agent: dist_mo_az              # Use the distributional AlphaZero agent (DISCO)
+  - environment: mo_item_gathering # Note: we do NOT use the TerminalUtilityWrapper here
+  - utility_function: leontief_item_gathering
+  - experiment: local
+  - buffer: base
+  - network: wgan                  # Use the WGAN for the distributional critic
+  - logger: base
+  - _self_
+
+experiment:
+  name: "ESR_ItemGathering"
+  num_train_iters: 20
+  num_workers: 1 # For simplicity
+  seed: 42

@@ -10,9 +10,9 @@ from mo_alphazero.experiments.checkpointer import Checkpointer
 from mo_alphazero.utils.custom_types import RolloutResults, TrainResults, WorkerInput
 
 
-def generate_exp_name(config: DictConfig) -> str:
+def generate_exp_name(config: DictConfig, prefix: str) -> str:
     """Generate the experiment name."""
-    run_name = f"{config.environment.env_id}_{config.utility_function.u_name}_{config.experiment.seed}"
+    run_name = f"{prefix}_{config.environment.env_id}_{config.utility_function.u_name}_{config.experiment.seed}"
     return run_name
 
 
@@ -48,7 +48,11 @@ def run_single_worker(config: DictConfig):
     """Run an experiment with a single worker."""
     exp_id = str(uuid.uuid4())
     agent = init_agent(config, seed=config.experiment.seed, exp_id=exp_id)
-    logger = init_logger(config, exp_name=generate_exp_name(config))
+    # Pop the prefix from the config to avoid logging it, it is simply a prefix for the exp_name. If it is not present, use ''
+    prefix = config.logger.pop('prefix', None)
+    prefix = prefix if prefix is not None else ''
+    # Generate the experiment name based on the config.
+    logger = init_logger(config, exp_name=generate_exp_name(config, prefix=prefix))
     logger.init(agent.config())
     checkpointer = init_checkpointer(config, exp_id)
 

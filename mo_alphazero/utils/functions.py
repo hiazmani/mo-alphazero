@@ -19,11 +19,20 @@ def calc_results(total_returns: Sequence[Vector], u_func: UtilityFunction, check
     total_returns = np.array(total_returns)
     eu = u_func.from_returns(total_returns)
     neu = u_func.normalise_utility(eu)
+
+    # 
+    utilities = u_func(total_returns)
+    mean_utility = np.mean(utilities)
+    std_utility = np.std(utilities)
+    mean_vector = np.mean(total_returns, axis=0)
+
     results = RolloutResults(
         chkpt=checkpoint,
         num_samples=len(total_returns),
         eu=float(eu),
-        neu=float(neu)
+        neu=float(neu),
+        std_u=float(std_utility),
+        vector=mean_vector,
     )
     return results
 

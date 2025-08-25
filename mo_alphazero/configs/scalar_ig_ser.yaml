@@ -1,0 +1,17 @@
+# Main config for the SER experiment on Item Gathering: Baseline
+
+defaults:
+  - agent: scalar_mo_az          # Use the scalar AlphaZero agent
+  - environment: mo_item_gathering
+  - utility_function: leontief_item_gathering
+  - experiment: local
+  - buffer: base
+  - network: scalar
+  - logger: base
+  - _self_
+
+experiment:
+  name: "SER_ItemGathering"
+  num_train_iters: 20
+  num_workers: 1 # For simplicity
+  seed: 42

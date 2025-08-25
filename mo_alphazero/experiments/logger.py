@@ -21,6 +21,7 @@ class Logger:
             wandb_project_name: str = "MO-AlphaZero",
             wandb_entity: Optional[str] = None,
             wandb_mode: str = "online",
+            group_name: Optional[str] = None,
     ):
         self.use_prints = use_prints
         self.decimals = decimals
@@ -29,6 +30,7 @@ class Logger:
         self.wandb_project_name = wandb_project_name
         self.wandb_entity = wandb_entity
         self.wandb_mode = wandb_mode
+        self.group_name = group_name
 
         self.initialised_train_metrics = False
         self.start_time = None
@@ -51,6 +53,7 @@ class Logger:
                 config=config,
                 name=self.exp_name,
                 mode=self.wandb_mode,
+                group=self.group_name,
             )
 
             # Define rollout metrics.

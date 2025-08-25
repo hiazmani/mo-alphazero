@@ -23,7 +23,8 @@ class VecAgent(ScalarAgent):
         scalar_train_results = super().train(model_checkpoint=model_checkpoint, dataset=dataset)
         vec_train_results = []
         for res in scalar_train_results:
-            vec_result = VecTrainResults(u0=self.u_func(res.v0), **res.__dict__)
+            v0_np = np.array(res.v0)
+            vec_result = VecTrainResults(u0=self.u_func(v0_np), **res.__dict__)
             vec_train_results.append(vec_result)
         return vec_train_results
 
