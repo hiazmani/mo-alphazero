@@ -49,7 +49,9 @@ class Agent:
             num_rollouts: int = 1000,
             q_transform: str = "identity",
             add_dirichlet_noise: bool = True,
-            dirichlet_weight: float = 2.5,
+            dirichlet_alpha: float = 0.3,        # typical MuZero-ish default
+            dirichlet_epsilon: float = 0.25,     # mixing weight during training
+            dirichlet_epsilon_eval: float = 0.0, # disable during eval by default
             temp: float = 1.0,
             percentile: float = 0.75,
             epochs: int = 2,
@@ -69,7 +71,15 @@ class Agent:
         self.num_rollouts = num_rollouts
         self.q_transform = q_transform
         self.add_dirichlet_noise = add_dirichlet_noise
-        self.dirichlet_weight = dirichlet_weight
+        self.dirichlet_alpha = dirichlet_alpha
+        self.dirichlet_epsilon = dirichlet_epsilon
+        self.dirichlet_epsilon_eval = dirichlet_epsilon_eval
+        # Back-compat shim if older configs pass dirichlet_weight
+        if 'dirichlet_weight' in kwargs:
+            w = float(kwargs['dirichlet_weight'])
+            # Heuristic mapping: treat it as alpha; keep epsilon default
+            self.dirichlet_alpha = w
+
         self.temp = temp
         self.percentile = percentile
         self.epochs = epochs
@@ -122,7 +132,9 @@ class Agent:
             'num_rollouts': self.num_rollouts,
             'q_transform': self.q_transform,
             'add_dirichlet_noise': self.add_dirichlet_noise,
-            'dirichlet_weight': self.dirichlet_weight,
+            'dirichlet_alpha': self.dirichlet_alpha,
+            'dirichlet_epsilon': self.dirichlet_epsilon,
+            'dirichlet_epsilon_eval': self.dirichlet_epsilon_eval,
             'temp': self.temp,
             'percentile': self.percentile,
             'epochs': self.epochs,
@@ -270,10 +282,29 @@ class Agent:
     def _select_action(self, node: Node) -> Action:
         raise NotImplementedError
 
-    def _add_dirichlet_noise(self, prior_logits: Policy) -> Policy:
-        dirichlet_noise = self.np_generator.dirichlet(self.dirichlet_weight * np.ones(self.num_actions))
-        prior_logits = (1 - self.dirichlet_weight) * prior_logits + self.dirichlet_weight * dirichlet_noise
-        return prior_logits
+
+    def _add_dirichlet_noise(self, prior_logits: Policy, epsilon: Optional[float] = None) -> Policy:
+        """
+        Apply Dirichlet noise correctly by mixing in probability space:
+            p' = (1 - eps) * softmax(logits) + eps * Dir(alpha)
+            logits' = log(p')
+        """
+        if epsilon is None:
+            epsilon = self.dirichlet_epsilon
+
+        # Convert logits -> probs
+        probs = softmax(prior_logits)
+        probs = np.maximum(probs, np.finfo(probs.dtype).tiny)  # avoid zeros
+
+        # Sample Dirichlet noise
+        noise = self.np_generator.dirichlet(self.dirichlet_alpha * np.ones(self.num_actions))
+
+        # Mix
+        mixed = (1.0 - epsilon) * probs + epsilon * noise
+        mixed = np.maximum(mixed, np.finfo(mixed.dtype).tiny)  # numerical safety
+
+        # Convert back to logits
+        return np.log(mixed)
 
     def _init_root_node(
             self,
@@ -289,7 +320,7 @@ class Agent:
         prior_logits, value = self.get_logits_and_value(root_state, accrued_reward)
 
         if self.add_dirichlet_noise:
-            self._add_dirichlet_noise(prior_logits)
+            prior_logits = self._add_dirichlet_noise(prior_logits)
 
         root_node = self._init_root_node(
             accrued_reward=accrued_reward,
@@ -456,9 +487,29 @@ class Agent:
             eval_episodes: int = 30
     ) -> RolloutResults:
         """Evaluate the agent."""
-        return self.collect_episodes(
-            model_checkpoint=model_checkpoint,
-            policy_type=policy_type,
-            num_episodes=eval_episodes,
-            save_episodes=False
-        )
+        # Save current settings
+        old_eps = self.dirichlet_epsilon
+        old_flag = self.add_dirichlet_noise
+
+        try:
+            if policy_type == 'mcts':
+                # Use the eval epsilon; disable noise entirely if it’s 0.0
+                self.dirichlet_epsilon = self.dirichlet_epsilon_eval
+                self.add_dirichlet_noise = (self.dirichlet_epsilon_eval > 0.0)
+
+            return self.collect_episodes(
+                model_checkpoint=model_checkpoint,
+                policy_type=policy_type,
+                num_episodes=eval_episodes,
+                save_episodes=False
+            )
+        finally:
+            # Restore training-time settings
+            self.dirichlet_epsilon = old_eps
+            self.add_dirichlet_noise = old_flag
+        # return self.collect_episodes(
+        #     model_checkpoint=model_checkpoint,
+        #     policy_type=policy_type,
+        #     num_episodes=eval_episodes,
+        #     save_episodes=False
+        # )

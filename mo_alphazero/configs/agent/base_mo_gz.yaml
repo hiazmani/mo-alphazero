@@ -1,8 +1,10 @@
 search_policy: mo_gz
-num_episodes: 50
+num_episodes: 100
 num_rollouts: 500
 add_dirichlet_noise: true
-dirichlet_weight: 2.5
+dirichlet_alpha: 0.3          # NEW
+dirichlet_epsilon: 0.25       # NEW (training mix)
+dirichlet_epsilon_eval: 0.0   # NEW (eval mix; 0 disables noise)
 temp: 1.0
 epochs: 2
 batch_size: 128

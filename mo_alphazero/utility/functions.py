@@ -46,17 +46,13 @@ def make_leontief(
     return np_offset_scaled_leontief, torch_offset_scaled_leontief
 
 
-def make_cobb_douglas(exponents: list[float]) -> tuple[Callable, Callable]:
-    """Make a Cobb-Douglas utility function."""
-    np_exponents = np.array(exponents, dtype=np.float32)
-    torch_exponents = torch.tensor(exponents, dtype=torch.float32)
+def make_cobb_douglas(exponents: list[float], eps=1e-3) -> tuple[Callable, Callable]:
+    np_exp = np.array(exponents, dtype=np.float32)
+    torch_exp = torch.tensor(exponents, dtype=torch.float32)
 
-    def np_cobb_douglas(x: np.ndarray) -> np.ndarray:
-        """Cobb-Douglas utility function."""
-        return np.prod(x ** np_exponents, axis=-1)
+    def np_cd(x: np.ndarray) -> np.ndarray:
+        return np.prod((x + eps) ** np_exp, axis=-1)
 
-    def torch_cobb_douglas(x: torch.Tensor) -> torch.Tensor:
-        """Cobb-Douglas utility function."""
-        return torch.prod(x ** torch_exponents, dim=-1)
-
-    return np_cobb_douglas, torch_cobb_douglas
+    def torch_cd(x: torch.Tensor) -> torch.Tensor:
+        return torch.prod((x + eps) ** torch_exp, dim=-1)
+    return np_cd, torch_cd

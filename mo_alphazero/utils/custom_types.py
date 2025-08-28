@@ -46,6 +46,9 @@ class RolloutResults:
     neu: float
     std_u: float  # Standard deviation of the utility
     vector: np.ndarray # The mean vector return
+    # -- Optional metrics
+    utilities: Optional[np.ndarray] = None
+    returns: Optional[np.ndarray] = None
 
 
 @dataclass(kw_only=True)

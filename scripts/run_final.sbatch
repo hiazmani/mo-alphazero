@@ -7,7 +7,7 @@
 #SBATCH --array=1-10       # Launch 10 jobs (2 agents x 5 seeds)
 #SBATCH --mail-user=hicham.azmani@vub.be
 #SBATCH --mail-type=ALL
-#SBATCH --output=logs/momarl_final_gz_%A_%a.out
+#SBATCH --output=logs/small_gamble_%A_%a.out
 
 # --- Environment Setup ---
 export OMP_NUM_THREADS=1
@@ -38,10 +38,10 @@ cd ${EXP_DIR}
 python run_experiment.py \
     --agent ${AGENT} \
     --network ${NETWORK} \
-    --environment ig_gamble \
+    --environment ig_small_gamble \
     --utility leontief_ig \
     --experiment hpc_synchronous \
-    --override_config experiment.seed=${SEED} logger.group_name="Gambler"
+    --override_config experiment.seed=${SEED} logger.group_name="Small_Gambler"
 
 echo "--- JOB ${SLURM_ARRAY_TASK_ID} (${AGENT} Seed ${SEED}) COMPLETED ---"
 

@@ -49,7 +49,8 @@ def add_wrappers(env: gym.Env, config: DictConfig) -> gym.Env:
         env = OneHotObservations(env)
     if config.stochasticity.use_stochastic_wrapper:
         env_suffix = config.stochasticity.stochasticity_type
-        if env_suffix == '-sticky_actions':
+        print(config.stochasticity)
+        if env_suffix == 'sticky_actions':
             env = StickyActionsWrapper(env, config.stochasticity.sticky_action_prob)
         elif env_suffix == 'uniform_distortion':
             env = UniformDistortionWrapper(env, config.stochasticity.probability)
@@ -81,6 +82,8 @@ def make_momaland_env(config: DictConfig) -> MOAECEnv:
         from momaland.envs.item_gathering import moitem_gathering_v0 as _env
         from momaland.envs.item_gathering import map_utils
         env_args = config.args or {}
+        if env_args == {}:
+            raise ValueError('You must provide env_args for mo_item_gathering_v0')
         # Get the args without 'num_objectives'
         map = map_utils.generate_map(
             rows=env_args.rows,

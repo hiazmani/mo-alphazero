@@ -1,5 +1,5 @@
 use_prints: true
 use_wandb: true
-wandb_project_name: momalnd-mo_az-v2
+wandb_project_name: hail_mary
 wandb_entity: null
 wandb_mode: online

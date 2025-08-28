@@ -66,11 +66,13 @@ def run_single_worker(config: DictConfig):
 
     results = {}
     for eval_type in config.experiment.evals:
-        results[eval_type] = agent.eval(
-            model_checkpoint=checkpointer.curr_chkpt,
-            policy_type=eval_type,
-            eval_episodes=config.experiment.eval_episodes
+        eval_res = agent.eval(
+        model_checkpoint=checkpointer.curr_chkpt,
+        policy_type=eval_type,
+        eval_episodes=config.experiment.eval_episodes
         )
+        print(f"Final evaluation ({eval_type}): EU={eval_res.eu}, NEU={eval_res.neu}, STD_U={eval_res.std_u}, VECTOR={eval_res.vector}")
+        results[eval_type] = eval_res
     logger.finish(**results)
 
 
