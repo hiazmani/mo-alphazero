@@ -46,13 +46,28 @@ def make_leontief(
     return np_offset_scaled_leontief, torch_offset_scaled_leontief
 
 
-def make_cobb_douglas(exponents: list[float], eps=1e-3) -> tuple[Callable, Callable]:
+def make_cobb_douglas(exponents: list[float], eps=1e-3, scale: float = 1.0) -> tuple[Callable, Callable]:
     np_exp = np.array(exponents, dtype=np.float32)
     torch_exp = torch.tensor(exponents, dtype=torch.float32)
 
     def np_cd(x: np.ndarray) -> np.ndarray:
-        return np.prod((x + eps) ** np_exp, axis=-1)
+        return np.prod((x + eps) ** np_exp, axis=-1) * scale
 
     def torch_cd(x: torch.Tensor) -> torch.Tensor:
-        return torch.prod((x + eps) ** torch_exp, dim=-1)
+        return torch.prod((x + eps) ** torch_exp, dim=-1) * scale
+
     return np_cd, torch_cd
+
+
+def make_log_sum(eps: float = 1e-3, scale: float = 1.0) -> tuple[Callable, Callable]:
+    """u(x) = scale * sum_i log(x_i + eps)."""
+    eps_np = np.float32(eps)
+    eps_t  = torch.tensor(eps, dtype=torch.float32)
+
+    def np_log_sum(x: np.ndarray) -> np.ndarray:
+        return scale * np.sum(np.log(x + eps_np), axis=-1)
+
+    def torch_log_sum(x: torch.Tensor) -> torch.Tensor:
+        return scale * torch.sum(torch.log(x + eps_t), dim=-1)
+
+    return np_log_sum, torch_log_sum

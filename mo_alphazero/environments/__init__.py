@@ -5,6 +5,7 @@ import mo_gymnasium as mo_gym
 from omegaconf import DictConfig
 from gymnasium.wrappers import TimeLimit
 from momaland.utils.env import MOAECEnv
+from momaland.utils.conversions import mo_aec_to_parallel_wrapper
 
 from mo_alphazero.environments.samegame_wrapper import SamegameWrapper
 from mo_alphazero.environments.item_gathering_wrapper import ItemGatheringWrapper
@@ -12,6 +13,7 @@ from mo_alphazero.environments.one_hot_wrapper import OneHotObservations
 from mo_alphazero.environments.sticky_actions_wrapper import StickyActionsWrapper
 from mo_alphazero.environments.uniform_distortion_wrapper import UniformDistortionWrapper
 from mo_alphazero.environments.single_agent_wrapper import SingleAgentWrapper
+from mo_alphazero.environments.central_single_wrapper import CentralisedSingleAgentEnv
 
 
 def min_max_vec(config: DictConfig) -> tuple[np.ndarray, np.ndarray]:
@@ -72,7 +74,7 @@ def make_mo_gymnasium_env(config: DictConfig) -> gym.Env:
     return env
 
 
-def make_momaland_env(config: DictConfig) -> MOAECEnv:
+def make_momaland_env(config: DictConfig):
     if config.env_id == 'mosame_game_v0':
         from momaland.envs.samegame import mosame_game_v0 as _env
         env_args = config.args or {}
@@ -97,10 +99,30 @@ def make_momaland_env(config: DictConfig) -> MOAECEnv:
             initial_map=map,
             pickup_probabilities= env_args.get('pickup_probabilities', [1.0] * len(env_args.item_distribution)),
         )
+
     else:
         raise ValueError(f'Unknown environment: {config.env_id}')
-    env = SingleAgentWrapper(env)
+
+    # choose single-agent interface
+    wrappers = set(config.wrappers or [])
+    if 'central_single' in wrappers:
+        # ensure the environment is PARALLEL for centralisation
+        if isinstance(env, MOAECEnv):
+            env = mo_aec_to_parallel_wrapper(env)  # AEC -> Parallel
+
+        # Expect num_agents >= 2 in config.args
+        env = CentralisedSingleAgentEnv(
+            env,                 # MOParallelEnv
+            reward_type="team",
+            use_central_state=True
+        )
+    else:
+        # Expect exactly one agent in base env
+        env = SingleAgentWrapper(env)
+
+    # --- now apply your normal Gym wrappers (StickyAction, Distortion, etc.) ---
     env = add_wrappers(env, config)
+
     return env
 
 

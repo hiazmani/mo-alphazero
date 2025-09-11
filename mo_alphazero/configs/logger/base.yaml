@@ -1,5 +1,5 @@
 use_prints: true
 use_wandb: true
-wandb_project_name: hail_mary
+wandb_project_name: hail_mary_v3_v3
 wandb_entity: null
 wandb_mode: online

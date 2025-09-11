@@ -3,3 +3,4 @@ u_name: cobb_douglas_item_gathering
 # Exponents determine the preference for each item.
 # Using 1 for all means the agent is incentivized to have a non-zero count of each.
 coefficients: [0.7, 0.3, 0.7]
+scale: 5

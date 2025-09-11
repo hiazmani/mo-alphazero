@@ -1,16 +1,16 @@
 search_policy: mo_gz
 num_episodes: 100
-num_rollouts: 500
+num_rollouts: 1000
 add_dirichlet_noise: true
-dirichlet_alpha: 0.3          # NEW
-dirichlet_epsilon: 0.25       # NEW (training mix)
-dirichlet_epsilon_eval: 0.0   # NEW (eval mix; 0 disables noise)
+dirichlet_alpha: 0.3
+dirichlet_epsilon: 0.15
+dirichlet_epsilon_eval: 0.0
 temp: 1.0
 epochs: 2
 batch_size: 128
 device: cpu
 max_num_considered_actions: 16
 gumbel_scale: 1.0
-c_visit: 50.0
+c_visit: 30.0
 c_scale: 0.1
 q_transform: gumbel
